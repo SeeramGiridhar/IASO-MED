@@ -45,11 +45,11 @@ export default function Layout() {
     }, [location.pathname, navigate]);
 
     useEffect(() => {
-        if (location.hash) {
-            const targetId = location.hash;
+        if (location.hash && /^#[A-Za-z_][\w-]*$/.test(location.hash)) {
+            const targetId = location.hash.slice(1);
             let attempts = 0;
             const tryScroll = () => {
-                const el = document.querySelector(targetId);
+                const el = document.getElementById(targetId);
                 if (el) {
                     el.scrollIntoView({ behavior: 'smooth' });
                 } else if (attempts < 10) {

@@ -58,25 +58,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     useEffect(() => {
-        // Check active session on mount
-        supabase.auth.getSession().then(async ({ data: { session } }) => {
-            if (session?.user) {
-                await mapUser(session.user);
-            }
-            setIsLoading(false);
-        });
+        let isMounted = true;
+        let requestSeq = 0;
 
-        // Listen for auth changes
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            if (session?.user) {
-                await mapUser(session.user);
-            } else {
+        const syncSession = (supabaseUser: SupabaseUser | null) => {
+            const seq = ++requestSeq;
+            if (!isMounted) return;
+            if (!supabaseUser) {
                 setUser(null);
+                setIsLoading(false);
+                return;
             }
-            setIsLoading(false);
+
+            // Defer profile lookup so PostgREST doesn't call getSession() inside GoTrue's auth lock
+            setTimeout(() => {
+                if (!isMounted || seq !== requestSeq) return;
+                void mapUser(supabaseUser).finally(() => {
+                    if (isMounted && seq === requestSeq) {
+                        setIsLoading(false);
+                    }
+                });
+            }, 0);
+        };
+
+        // Check active session on mount
+        supabase.auth
+            .getSession()
+            .then(({ data: { session } }) => {
+                syncSession(session?.user ?? null);
+            })
+            .catch(() => {
+                if (isMounted) setIsLoading(false);
+            });
+
+        // Listen for auth changes synchronously (no awaited DB calls inside callback)
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            syncSession(session?.user ?? null);
         });
 
-        return () => subscription.unsubscribe();
+        return () => {
+            isMounted = false;
+            requestSeq++;
+            subscription.unsubscribe();
+        };
     }, [mapUser]);
 
     const logout = async () => {
