@@ -7,13 +7,16 @@ import { clearInitialEmailVerification, initialEmailVerification } from '../../l
 
 export default function EmailVerifiedPage() {
     const { user, isAuthenticated, isLoading } = useAuth();
-    const errorMsg = initialEmailVerification?.error || null;
+    const callbackStatus = initialEmailVerification.status;
+    const errorMsg = initialEmailVerification.error;
 
     useEffect(() => {
         return () => {
             clearInitialEmailVerification();
         };
     }, []);
+
+    const isConfirmed = callbackStatus === 'callback' && isAuthenticated && Boolean(user);
 
     return (
         <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-secondary-50 py-12 px-4">
@@ -27,20 +30,22 @@ export default function EmailVerifiedPage() {
                     </span>
                 </Link>
 
-                {isLoading ? (
+                {callbackStatus === 'callback' && isLoading ? (
                     <div className="py-8 flex flex-col items-center">
                         <Loader2 className="w-10 h-10 text-primary-600 animate-spin mb-4" />
                         <h1 className="text-xl font-bold text-gray-900">Verifying your email...</h1>
                         <p className="text-sm text-gray-500 mt-1">Please wait a moment while we confirm your account.</p>
                     </div>
-                ) : errorMsg ? (
+                ) : callbackStatus === 'error' ? (
                     <div className="space-y-6">
                         <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mx-auto text-red-600">
                             <AlertCircle className="w-9 h-9" />
                         </div>
                         <div>
                             <h1 className="text-2xl font-bold text-gray-900">Verification Link Expired</h1>
-                            <p className="text-sm text-gray-600 mt-2 leading-relaxed">{errorMsg}</p>
+                            <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                                {errorMsg || 'This verification link is invalid or has expired.'}
+                            </p>
                         </div>
                         <Link
                             to="/login"
@@ -50,7 +55,7 @@ export default function EmailVerifiedPage() {
                             <ArrowRight className="w-4 h-4" />
                         </Link>
                     </div>
-                ) : (
+                ) : isConfirmed ? (
                     <div className="space-y-6">
                         <div className="w-16 h-16 bg-green-50 border border-green-100 rounded-2xl flex items-center justify-center mx-auto text-green-600">
                             <CheckCircle2 className="w-9 h-9" />
@@ -66,25 +71,42 @@ export default function EmailVerifiedPage() {
                             </p>
                         </div>
 
-                        {isAuthenticated && user ? (
-                            <Link
-                                to={getHomeRouteForRole(user.role)}
-                                className="w-full py-3.5 px-6 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-2xl shadow-lg shadow-primary-500/20 transition-all inline-flex items-center justify-center gap-2"
-                            >
-                                Go to Dashboard
-                                <ArrowRight className="w-4 h-4" />
-                            </Link>
-                        ) : (
-                            <Link
-                                to="/login"
-                                className="w-full py-3.5 px-6 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-2xl shadow-lg shadow-primary-500/20 transition-all inline-flex items-center justify-center gap-2"
-                            >
-                                Sign In to Continue
-                                <ArrowRight className="w-4 h-4" />
-                            </Link>
-                        )}
+                        <Link
+                            to={getHomeRouteForRole(user!.role)}
+                            className="w-full py-3.5 px-6 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-2xl shadow-lg shadow-primary-500/20 transition-all inline-flex items-center justify-center gap-2"
+                        >
+                            Go to Dashboard
+                            <ArrowRight className="w-4 h-4" />
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="space-y-6">
+                        <div className="w-16 h-16 bg-amber-50 border border-amber-100 rounded-2xl flex items-center justify-center mx-auto text-amber-600">
+                            <AlertCircle className="w-9 h-9" />
+                        </div>
+                        <div>
+                            <h1 className="text-2xl font-bold text-gray-900">
+                                {callbackStatus === 'callback' ? 'Verification Link Invalid or Used' : 'Verification Required'}
+                            </h1>
+                            <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                                {callbackStatus === 'callback'
+                                    ? 'We could not confirm your email from this link. It may have expired or already been used.'
+                                    : 'No confirmation token was found. Please open the verification link sent to your email address.'}
+                            </p>
+                        </div>
+                        <Link
+                            to="/login"
+                            className="w-full py-3.5 px-6 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-2xl transition-all inline-flex items-center justify-center gap-2"
+                        >
+                            Sign In to Continue
+                            <ArrowRight className="w-4 h-4" />
+                        </Link>
                     </div>
                 )}
+
+                <p className="mt-8 text-xs text-gray-400">
+                    Protected by IASO Med encrypted clinical authentication.
+                </p>
             </div>
         </div>
     );

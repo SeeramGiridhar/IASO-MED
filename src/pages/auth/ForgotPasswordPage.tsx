@@ -15,8 +15,11 @@ export default function ForgotPasswordPage() {
         setError(null);
 
         try {
+            const basePath = import.meta.env.BASE_URL.endsWith('/')
+                ? import.meta.env.BASE_URL
+                : `${import.meta.env.BASE_URL}/`;
             const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-                redirectTo: `${window.location.origin}/login`,
+                redirectTo: `${window.location.origin}${basePath}reset-password`,
             });
             if (resetError) throw resetError;
             setSent(true);

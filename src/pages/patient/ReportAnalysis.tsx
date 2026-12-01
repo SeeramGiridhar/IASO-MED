@@ -172,20 +172,26 @@ export default function ReportAnalysis() {
             const parsed: AIAnalysisPayload = await aiRes.json();
             const nextStatus = parsed.severity || 'normal';
 
-            await supabase
+            const { data: savedReport, error: updateError } = await supabase
                 .from('reports')
                 .update({
                     ai_summary: parsed.summary || null,
                     ai_analysis: parsed,
                     status: nextStatus,
                 })
-                .eq('id', report.id);
+                .eq('id', report.id)
+                .select('id, ai_summary, ai_analysis, status')
+                .maybeSingle();
+
+            if (updateError || !savedReport) {
+                throw new Error(updateError?.message || 'Failed to save AI analysis to the database.');
+            }
 
             setReport({
                 ...report,
-                ai_summary: parsed.summary,
-                ai_analysis: parsed,
-                status: nextStatus,
+                ai_summary: savedReport.ai_summary || parsed.summary,
+                ai_analysis: (savedReport.ai_analysis as AIAnalysisPayload) || parsed,
+                status: savedReport.status || nextStatus,
             });
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Retry failed. Please try again later.';

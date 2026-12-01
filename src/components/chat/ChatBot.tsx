@@ -112,69 +112,22 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                 return;
             }
 
-            // 2. Client fallback with VITE_GEMINI_API_KEY if present
-            const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-
-            if (!apiKey) {
-                // Mock response if no API key is provided
-                setTimeout(() => {
-                    const mockResponse: Message = {
-                        role: 'assistant',
-                        content: getDemoResponse(userMessage.content),
-                        timestamp: new Date()
-                    };
-                    setMessages(prev => [...prev, mockResponse]);
-                    setIsLoading(false);
-                }, 800);
-                return;
-            }
-
-            const fullPrompt = `You are IASO AI, a helpful and professional medical assistant for the IASO Med platform. You help patients understand their medical reports and symptoms. Always include a disclaimer that you are an AI and not a replacement for professional medical advice.
-
-${conversationHistory}
-User: ${userMessage.content}
-Model:`;
-
-            const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-goog-api-key': apiKey,
-                },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [{
-                            text: fullPrompt
-                        }]
-                    }]
-                })
-            });
-
-            const data = await response.json();
-
-            if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
-                const assistantMessage: Message = {
+            // Fallback demo response when serverless /api/chat is unavailable (never use client API keys)
+            setTimeout(() => {
+                const mockResponse: Message = {
                     role: 'assistant',
-                    content: data.candidates[0].content.parts[0].text,
+                    content: getDemoResponse(userMessage.content),
                     timestamp: new Date()
                 };
-                setMessages(prev => [...prev, assistantMessage]);
-            } else if (data.error) {
-                throw new Error(data.error.message || 'Gemini API error');
-            } else {
-                throw new Error('Invalid response from AI');
-            }
+                setMessages(prev => [...prev, mockResponse]);
+                setIsLoading(false);
+            }, 600);
         } catch (error: unknown) {
             console.error('Chat error:', error);
 
-            let errorContent = "I'm sorry, I encountered an error. Please try again later.";
-            if (error instanceof Error && error.message.includes('API key')) {
-                errorContent = "⚠️ API key issue detected. Please check your Gemini API configuration in .env.";
-            }
-
             const errorMessage: Message = {
                 role: 'assistant',
-                content: errorContent,
+                content: "I'm sorry, I encountered an error reaching the health assistant service. Please try again later.",
                 timestamp: new Date()
             };
             setMessages(prev => [...prev, errorMessage]);

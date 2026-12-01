@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import { initialEmailVerification } from '../../lib/supabase';
+import { initialEmailVerification, initialPasswordRecovery } from '../../lib/supabase';
 import { getCanonicalUrl, getSeoMetaForPath } from '../../lib/seo';
 
 const ChatBot = lazy(() => import('../chat/ChatBot'));
@@ -34,9 +34,13 @@ export default function Layout() {
     }, [location.pathname]);
 
     useEffect(() => {
-        if (!handledVerificationRedirect.current && initialEmailVerification && location.pathname !== '/verify-email') {
+        if (handledVerificationRedirect.current) return;
+        if (initialEmailVerification.status !== 'none' && location.pathname !== '/verify-email') {
             handledVerificationRedirect.current = true;
             navigate('/verify-email', { replace: true });
+        } else if (initialPasswordRecovery.status !== 'none' && location.pathname !== '/reset-password') {
+            handledVerificationRedirect.current = true;
+            navigate('/reset-password', { replace: true });
         }
     }, [location.pathname, navigate]);
 

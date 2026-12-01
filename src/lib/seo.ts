@@ -65,6 +65,12 @@ const EXTRA_ROUTE_META: RouteSeoMeta[] = [
         robots: 'noindex, nofollow',
     },
     {
+        path: '/reset-password',
+        title: 'Set New Password | IASO Med',
+        description: 'Choose a new password for your IASO Med account.',
+        robots: 'noindex, nofollow',
+    },
+    {
         path: '/verify-email',
         title: 'Email Verification | IASO Med',
         description: 'Confirm your email address for IASO Med.',
