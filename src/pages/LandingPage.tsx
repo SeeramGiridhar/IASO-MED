@@ -182,10 +182,10 @@ export default function LandingPage() {
                                         <div className="w-7 h-7 rounded-lg bg-green-100 text-green-800 flex items-center justify-center">
                                             <Stethoscope className="w-4 h-4" />
                                         </div>
-                                        <span className="text-xs text-gray-700 font-medium">Recommended: General Physician review</span>
+                                        <span className="text-xs text-gray-700 font-medium">New to lab panels?</span>
                                     </div>
-                                    <Link to="/patient/doctors" className="text-xs font-bold text-primary-700 hover:text-primary-800 hover:underline">
-                                        Find Doctors &rarr;
+                                    <Link to="/guide/how-to-read-a-lab-report" className="text-xs font-bold text-primary-700 hover:text-primary-800 hover:underline">
+                                        How to Read a Lab Report &rarr;
                                     </Link>
                                 </div>
                             </div>
@@ -251,6 +251,15 @@ export default function LandingPage() {
                                 </div>
                             </div>
                         ))}
+                    </div>
+                    <div className="mt-10 text-center">
+                        <Link
+                            to="/guide/how-to-read-a-lab-report"
+                            className="inline-flex items-center gap-2 px-6 py-3 bg-white border border-gray-200 hover:border-primary-300 rounded-2xl text-sm font-bold text-primary-700 hover:text-primary-800 shadow-sm transition-all group"
+                        >
+                            Read our step-by-step guide: How to Read a Lab Report
+                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                        </Link>
                     </div>
                 </div>
             </section>

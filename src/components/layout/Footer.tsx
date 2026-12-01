@@ -69,6 +69,7 @@ export default function Footer() {
                         <h3 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Resources</h3>
                         <ul className="space-y-3">
                             <li><Link to="/help" className="text-sm hover:text-primary-400 transition-colors">Help Center</Link></li>
+                            <li><Link to="/guide/how-to-read-a-lab-report" className="text-sm hover:text-primary-400 transition-colors">Lab Report Guide</Link></li>
                             <li><Link to="/privacy" className="text-sm hover:text-primary-400 transition-colors">Privacy Policy</Link></li>
                             <li><Link to="/terms" className="text-sm hover:text-primary-400 transition-colors">Terms of Service</Link></li>
                             <li><Link to="/hipaa" className="text-sm hover:text-primary-400 transition-colors">HIPAA Compliance</Link></li>

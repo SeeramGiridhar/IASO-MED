@@ -9,11 +9,14 @@ const LandingPage = lazy(() => import('./pages/LandingPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 const EmailVerifiedPage = lazy(() => import('./pages/auth/EmailVerifiedPage'));
 const HelpCenterPage = lazy(() => import('./pages/public/HelpCenterPage'));
+const LabReportGuidePage = lazy(() => import('./pages/public/LabReportGuidePage'));
 const PrivacyPolicyPage = lazy(() => import('./pages/public/PrivacyPolicyPage'));
 const TermsOfServicePage = lazy(() => import('./pages/public/TermsOfServicePage'));
 const HipaaCompliancePage = lazy(() => import('./pages/public/HipaaCompliancePage'));
+const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
 const PatientDashboard = lazy(() => import('./pages/patient/PatientDashboard'));
 const ReportUpload = lazy(() => import('./pages/patient/ReportUpload'));
 const ReportList = lazy(() => import('./pages/patient/ReportList'));
@@ -49,8 +52,10 @@ function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/verify-email" element={<EmailVerifiedPage />} />
               <Route path="/help" element={<HelpCenterPage />} />
+              <Route path="/guide/how-to-read-a-lab-report" element={<LabReportGuidePage />} />
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsOfServicePage />} />
               <Route path="/hipaa" element={<HipaaCompliancePage />} />
@@ -140,6 +145,9 @@ function App() {
                   <DoctorVerifications />
                 </ProtectedRoute>
               } />
+
+              {/* 404 Catch-All */}
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
         </Suspense>

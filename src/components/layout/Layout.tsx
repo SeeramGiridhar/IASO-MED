@@ -4,6 +4,7 @@ import { MessageCircle } from 'lucide-react';
 import Navbar from './Navbar';
 import Footer from './Footer';
 import { initialEmailVerification } from '../../lib/supabase';
+import { getCanonicalUrl, getSeoMetaForPath } from '../../lib/seo';
 
 const ChatBot = lazy(() => import('../chat/ChatBot'));
 
@@ -12,6 +13,25 @@ export default function Layout() {
     const location = useLocation();
     const navigate = useNavigate();
     const handledVerificationRedirect = useRef(false);
+
+    useEffect(() => {
+        const meta = getSeoMetaForPath(location.pathname);
+        document.title = meta.title;
+
+        const descEl = document.querySelector('meta[name="description"]');
+        if (descEl) {
+            descEl.setAttribute('content', meta.description);
+        }
+
+        const canonicalHref = getCanonicalUrl(location.pathname);
+        let canonicalEl = document.querySelector('link[rel="canonical"]');
+        if (!canonicalEl) {
+            canonicalEl = document.createElement('link');
+            canonicalEl.setAttribute('rel', 'canonical');
+            document.head.appendChild(canonicalEl);
+        }
+        canonicalEl.setAttribute('href', canonicalHref);
+    }, [location.pathname]);
 
     useEffect(() => {
         if (!handledVerificationRedirect.current && initialEmailVerification && location.pathname !== '/verify-email') {

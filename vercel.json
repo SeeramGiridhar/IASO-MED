@@ -1,4 +1,5 @@
 {
+  "cleanUrls": true,
   "headers": [
     {
       "source": "/(.*)",
@@ -27,9 +28,15 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|favicon\\.ico|vite\\.svg).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/login", "destination": "/_app.html" },
+    { "source": "/register", "destination": "/_app.html" },
+    { "source": "/forgot-password", "destination": "/_app.html" },
+    { "source": "/verify-email", "destination": "/_app.html" },
+    { "source": "/patient", "destination": "/_app.html" },
+    { "source": "/patient/:path*", "destination": "/_app.html" },
+    { "source": "/doctor", "destination": "/_app.html" },
+    { "source": "/doctor/:path*", "destination": "/_app.html" },
+    { "source": "/admin", "destination": "/_app.html" },
+    { "source": "/admin/:path*", "destination": "/_app.html" }
   ]
 }
