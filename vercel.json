@@ -28,16 +28,16 @@
     }
   ],
   "rewrites": [
-    { "source": "/login", "destination": "/_app.html" },
-    { "source": "/register", "destination": "/_app.html" },
-    { "source": "/forgot-password", "destination": "/_app.html" },
-    { "source": "/reset-password", "destination": "/_app.html" },
-    { "source": "/verify-email", "destination": "/_app.html" },
-    { "source": "/patient", "destination": "/_app.html" },
-    { "source": "/patient/:path*", "destination": "/_app.html" },
-    { "source": "/doctor", "destination": "/_app.html" },
-    { "source": "/doctor/:path*", "destination": "/_app.html" },
-    { "source": "/admin", "destination": "/_app.html" },
-    { "source": "/admin/:path*", "destination": "/_app.html" }
+    { "source": "/login", "destination": "/_app" },
+    { "source": "/register", "destination": "/_app" },
+    { "source": "/forgot-password", "destination": "/_app" },
+    { "source": "/reset-password", "destination": "/_app" },
+    { "source": "/verify-email", "destination": "/_app" },
+    { "source": "/patient", "destination": "/_app" },
+    { "source": "/patient/:path*", "destination": "/_app" },
+    { "source": "/doctor", "destination": "/_app" },
+    { "source": "/doctor/:path*", "destination": "/_app" },
+    { "source": "/admin", "destination": "/_app" },
+    { "source": "/admin/:path*", "destination": "/_app" }
   ]
 }
