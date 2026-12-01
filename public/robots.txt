@@ -3,6 +3,6 @@ Allow: /
 Disallow: /admin/
 Disallow: /patient/
 Disallow: /doctor/
-Disallow: /_app
+Disallow: /_app.html
 
 Sitemap: https://iaso-med.vercel.app/sitemap.xml
