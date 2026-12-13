@@ -47,19 +47,30 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
         return () => window.removeEventListener('open-iaso-chat', handleOpenChat);
     }, []);
 
+    const cleanChatText = (text: string): string =>
+        text
+            .replace(/^#{1,6}\s+/gm, '')
+            .replace(/^\s*[-*]\s+/gm, '• ')
+            .replace(/\*\*([^*]+)\*\*/g, '$1')
+            .replace(/__([^_]+)__/g, '$1')
+            .replace(/\*([^\s*][^*\n]*?[^\s*]|\S)\*/g, '$1')
+            .replace(/`([^`]+)`/g, '$1')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
     const getDemoResponse = (userInput: string): string => {
         const query = userInput.toLowerCase();
 
         if (query.includes('blood') || query.includes('test') || query.includes('lab')) {
-            return "I can help you understand blood test results! Common blood tests include CBC (Complete Blood Count), lipid panels, and glucose levels. For personalized live AI insights, configure your Gemini API key in your .env file or consult with a doctor.";
+            return "I can help explain blood tests like CBC, lipid panels, and glucose. Upload your report in 'Upload Report' for a quick summary, or consult a doctor if anything looks off.";
         } else if (query.includes('report') || query.includes('analysis')) {
-            return "I can analyze medical reports and provide patient-friendly explanations. Upload your report through the 'Upload Report' section. Configure your Gemini API key for instant AI analysis, or consult one of our verified specialists.";
+            return "You can upload your lab report in the 'Upload Report' section for an easy summary, or share it with one of our verified doctors.";
         } else if (query.includes('appointment') || query.includes('doctor')) {
-            return "You can book appointments with verified doctors through our platform! Go to the 'Find Doctors' section to search for specialists based on your needs.";
+            return "Go to 'Find Doctors' to search verified specialists and book an appointment.";
         } else if (query.includes('help') || query.includes('how')) {
-            return "I'm IASO AI, your medical assistant! I can help you:\n• Understand medical reports\n• Explain blood test results\n• Find the right doctors\n• Book appointments\n• Answer health questions\n\nAsk me any question and I'll do my best to assist!";
+            return "I can help you:\n• Understand medical reports & blood tests\n• Find doctors & book appointments\n• Answer general health questions";
         } else {
-            return "Thank you for your question! I can help you navigate the IASO Med platform, explain symptoms, understand reports, and book appointments with doctors. How can I assist you right now?";
+            return "I can help explain symptoms, lab reports, or help you book a doctor. What would you like help with?";
         }
     };
 
@@ -77,8 +88,9 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
         setIsLoading(true);
 
         try {
-            // Build conversation history for Gemini
+            // Build recent conversation history for Gemini
             const conversationHistory = messages
+                .slice(-8)
                 .map(m => `${m.role === 'user' ? 'User' : 'Model'}: ${m.content}`)
                 .join('\n');
 
@@ -96,7 +108,7 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                     if (data.text) {
                         const assistantMessage: Message = {
                             role: 'assistant',
-                            content: data.text,
+                            content: cleanChatText(data.text),
                             timestamp: new Date()
                         };
                         setMessages(prev => [...prev, assistantMessage]);
