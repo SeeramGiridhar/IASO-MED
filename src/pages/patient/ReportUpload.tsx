@@ -74,7 +74,7 @@ export default function ReportUpload() {
             let aiAnalysisData: AnalysisResult | null = null;
 
             try {
-                const analysis = await analyzeMedicalReport(files[0]);
+                const analysis = await analyzeMedicalReport(files[0], user.preferredLanguage);
                 aiAnalysisData = analysis;
                 aiSummary = analysis.summary;
                 reportStatus = analysis.severity;

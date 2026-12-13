@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ChevronRight, Camera, Stethoscope, Award, Building2, DollarSign, LogOut, Loader2, Globe, ShieldCheck, AlertCircle, Upload, Clock, XCircle, CheckCircle2, FileText, Pencil, Save, X } from 'lucide-react';
+import { Star, ChevronRight, Stethoscope, Award, Building2, DollarSign, LogOut, Loader2, Globe, ShieldCheck, AlertCircle, Upload, Clock, XCircle, CheckCircle2, FileText, Pencil, Save, X, Calendar } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { DEFAULT_NOTIFICATION_PREFS, parseNotificationPrefs, type NotificationPrefs } from '../../lib/utils';
+import AvatarUpload from '../../components/profile/AvatarUpload';
 import ChangePasswordCard from '../../components/profile/ChangePasswordCard';
+import AiPreferencesCard from '../../components/profile/AiPreferencesCard';
+import AccountControlsCard from '../../components/profile/AccountControlsCard';
+import NotificationPreferencesCard from '../../components/profile/NotificationPreferencesCard';
 
 const SPECIALIZATIONS = [
     'General Medicine',
@@ -37,11 +42,12 @@ interface DoctorProfileData {
         full_name?: string;
         email?: string;
         avatar_url?: string;
+        notification_preferences?: NotificationPrefs;
     } | null;
 }
 
 export default function DoctorProfile() {
-    const { user, logout } = useAuth();
+    const { user, logout, refreshUser } = useAuth();
     const [profile, setProfile] = useState<DoctorProfileData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [hasLoaded, setHasLoaded] = useState(false);
@@ -50,10 +56,13 @@ export default function DoctorProfile() {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmittingCreds, setIsSubmittingCreds] = useState(false);
     const [credMessage, setCredMessage] = useState<string | null>(null);
+    const [avatarMessage, setAvatarMessage] = useState<string | null>(null);
     const [isEditingProfile, setIsEditingProfile] = useState(false);
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [profileMessage, setProfileMessage] = useState<string | null>(null);
+    const [notifications, setNotifications] = useState<NotificationPrefs>(DEFAULT_NOTIFICATION_PREFS);
     const [editForm, setEditForm] = useState({
+        full_name: '',
         specialization: '',
         experience_years: '',
         education: '',
@@ -85,7 +94,8 @@ export default function DoctorProfile() {
                     profiles:id (
                         full_name,
                         email,
-                        avatar_url
+                        avatar_url,
+                        notification_preferences
                     )
                 `)
                 .eq('id', user.id)
@@ -97,8 +107,10 @@ export default function DoctorProfile() {
                 ...data,
                 profiles: profileRecord || null,
             });
+            setNotifications(parseNotificationPrefs(profileRecord?.notification_preferences));
             setLicenseInput(data?.license_number || '');
             setEditForm({
+                full_name: profileRecord?.full_name || user.name || '',
                 specialization: data?.specialization || '',
                 experience_years: data?.experience_years != null ? String(data.experience_years) : '',
                 education: data?.education || '',
@@ -167,25 +179,43 @@ export default function DoctorProfile() {
         setIsSavingProfile(true);
         setProfileMessage(null);
         try {
+            const cleanName = editForm.full_name.trim();
+            if (!cleanName) {
+                setProfileMessage('Full Name is required.');
+                setIsSavingProfile(false);
+                return;
+            }
+
             const parsedExp = editForm.experience_years.trim() ? Number(editForm.experience_years) : null;
             const parsedFee = editForm.consultation_fee.trim() ? Number(editForm.consultation_fee) : null;
 
-            const { error: updateErr } = await supabase
-                .from('doctors')
-                .update({
-                    specialization: editForm.specialization.trim() || null,
-                    experience_years: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
-                    education: editForm.education.trim() || null,
-                    bio: editForm.bio.trim() || null,
-                    hospital_clinic: editForm.hospital_clinic.trim() || null,
-                    consultation_fee: parsedFee !== null && Number.isFinite(parsedFee) ? parsedFee : null,
-                })
-                .eq('id', user.id);
+            const [{ error: profileErr }, { error: updateErr }] = await Promise.all([
+                supabase
+                    .from('profiles')
+                    .update({
+                        full_name: cleanName,
+                        updated_at: new Date().toISOString(),
+                    })
+                    .eq('id', user.id),
+                supabase
+                    .from('doctors')
+                    .update({
+                        specialization: editForm.specialization.trim() || null,
+                        experience_years: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
+                        education: editForm.education.trim() || null,
+                        bio: editForm.bio.trim() || null,
+                        hospital_clinic: editForm.hospital_clinic.trim() || null,
+                        consultation_fee: parsedFee !== null && Number.isFinite(parsedFee) ? parsedFee : null,
+                    })
+                    .eq('id', user.id),
+            ]);
 
+            if (profileErr) throw profileErr;
             if (updateErr) throw updateErr;
             setIsEditingProfile(false);
             setProfileMessage('Practice details updated successfully.');
             await fetchDoctorProfile();
+            await refreshUser();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Failed to save profile details.';
             setProfileMessage(msg);
@@ -232,22 +262,28 @@ export default function DoctorProfile() {
                 {/* Left Column: Core Identity Card */}
                 <div className="lg:col-span-4">
                     <div className="bg-white rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-200/50 text-center sticky top-24">
-                        <div className="relative inline-block mb-8">
-                            <div className="w-40 h-40 rounded-[2.5rem] bg-gradient-to-br from-primary-500 to-primary-800 p-1 shadow-2xl shadow-primary-500/30">
-                                <div className="w-full h-full rounded-[2.3rem] bg-white flex items-center justify-center overflow-hidden">
-                                    {profile?.profiles?.avatar_url ? (
-                                        <img src={profile.profiles.avatar_url} className="w-full h-full object-cover" alt={doctorName} />
-                                    ) : (
-                                        <span className="text-5xl font-black text-primary-600 bg-primary-50 w-full h-full flex items-center justify-center">
-                                            {doctorName.split(' ').pop()?.[0]}
-                                        </span>
-                                    )}
-                                </div>
-                            </div>
-                            <button className="absolute -bottom-2 -right-2 w-12 h-12 bg-primary-600 text-white border-4 border-white rounded-2xl shadow-xl flex items-center justify-center hover:bg-primary-700 transition-all hover:scale-110">
-                                <Camera className="w-5 h-5" />
-                            </button>
-                        </div>
+                        {user && (
+                            <AvatarUpload
+                                userId={user.id}
+                                name={doctorName}
+                                avatarUrl={profile?.profiles?.avatar_url}
+                                initials={doctorName.split(' ').pop()?.[0] || 'D'}
+                                variant="doctor"
+                                onUploaded={(url) => {
+                                    setProfile((prev) =>
+                                        prev ? { ...prev, profiles: { ...prev.profiles, avatar_url: url } } : prev,
+                                    );
+                                    setAvatarMessage('Profile photo updated.');
+                                }}
+                                onError={(msg) => setAvatarMessage(msg)}
+                            />
+                        )}
+
+                        {avatarMessage && (
+                            <p className="text-xs font-semibold text-primary-700 bg-primary-50 px-3 py-1.5 rounded-xl mb-4">
+                                {avatarMessage}
+                            </p>
+                        )}
 
                         <h2 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Dr. {doctorName.split(' ').pop()}</h2>
                         <p className="text-primary-600 font-bold uppercase tracking-widest text-xs mb-8">{profile?.specialization || 'Not provided'}</p>
@@ -274,13 +310,22 @@ export default function DoctorProfile() {
                             </div>
                         </div>
 
-                        <button
-                            onClick={logout}
-                            className="w-full flex items-center justify-center gap-3 p-5 text-gray-400 font-bold hover:text-red-600 hover:bg-red-50 rounded-3xl transition-all group"
-                        >
-                            <LogOut className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                            <span>Sign Out Practice</span>
-                        </button>
+                        <div className="space-y-2">
+                            <Link
+                                to="/doctor/schedule"
+                                className="w-full flex items-center justify-center gap-2.5 p-4 bg-primary-50 text-primary-700 font-bold hover:bg-primary-100 rounded-2xl transition-all text-sm"
+                            >
+                                <Calendar className="w-4 h-4" />
+                                <span>Manage Availability</span>
+                            </Link>
+                            <button
+                                onClick={logout}
+                                className="w-full flex items-center justify-center gap-3 p-5 text-gray-400 font-bold hover:text-red-600 hover:bg-red-50 rounded-3xl transition-all group"
+                            >
+                                <LogOut className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                                <span>Sign Out Practice</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -450,6 +495,20 @@ export default function DoctorProfile() {
 
                         {isEditingProfile ? (
                             <form onSubmit={handleSavePracticeProfile} className="space-y-6 mb-10">
+                                <div>
+                                    <label htmlFor="doctor-full-name" className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">
+                                        Full Name
+                                    </label>
+                                    <input
+                                        id="doctor-full-name"
+                                        type="text"
+                                        required
+                                        value={editForm.full_name}
+                                        onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                                        placeholder="e.g. Dr. Priya Sharma"
+                                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    />
+                                </div>
                                 <div className="grid md:grid-cols-2 gap-5">
                                     <div>
                                         <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Specialization</label>
@@ -565,6 +624,30 @@ export default function DoctorProfile() {
                         email={profile?.profiles?.email || user?.email}
                         className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
                     />
+
+                    {user && (
+                        <AiPreferencesCard
+                            userId={user.id}
+                            className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
+                        />
+                    )}
+
+                    {user && (
+                        <NotificationPreferencesCard
+                            userId={user.id}
+                            value={notifications}
+                            onChange={setNotifications}
+                            className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
+                        />
+                    )}
+
+                    {user && (
+                        <AccountControlsCard
+                            email={profile?.profiles?.email || user.email}
+                            role={user.role}
+                            className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
+                        />
+                    )}
                 </div>
             </div>
         </div>

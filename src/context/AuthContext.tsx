@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
+import { normalizePreferredLanguage, type PreferredLanguage } from '../lib/utils';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 
 type UserRole = 'patient' | 'doctor' | 'admin';
@@ -10,6 +11,8 @@ interface User {
     name: string;
     email: string;
     role: UserRole;
+    avatarUrl?: string;
+    preferredLanguage: PreferredLanguage;
 }
 
 interface AuthContextType {
@@ -17,6 +20,8 @@ interface AuthContextType {
     isAuthenticated: boolean;
     isLoading: boolean;
     logout: () => Promise<void>;
+    logoutAllDevices: () => Promise<void>;
+    refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -29,13 +34,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const metaRole = (supabaseUser.user_metadata?.role as UserRole) || 'patient';
         const metaName = supabaseUser.user_metadata?.full_name || supabaseUser.email?.split('@')[0] || 'User';
 
-        // Read authoritative role from public.profiles (allows DB-promoted admins)
+        // Read authoritative role & profile metadata from public.profiles (allows DB-promoted admins)
         let dbRole: UserRole = metaRole;
         let dbName: string = metaName;
+        let dbAvatarUrl: string | undefined;
+        let dbLanguage: PreferredLanguage = 'en';
         try {
             const { data: profile } = await supabase
                 .from('profiles')
-                .select('role, full_name')
+                .select('role, full_name, avatar_url, preferred_language')
                 .eq('id', supabaseUser.id)
                 .maybeSingle();
 
@@ -45,15 +52,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (profile?.full_name) {
                 dbName = profile.full_name;
             }
+            if (profile?.avatar_url) {
+                dbAvatarUrl = profile.avatar_url;
+            }
+            dbLanguage = normalizePreferredLanguage(profile?.preferred_language);
         } catch {
             // Fall back cleanly to user_metadata if profile fetch fails transiently
+        }
+
+        if (typeof window !== 'undefined') {
+            window.localStorage.setItem('iaso_preferred_language', dbLanguage);
         }
 
         setUser({
             id: supabaseUser.id,
             name: dbName,
             email: supabaseUser.email || '',
-            role: dbRole
+            role: dbRole,
+            avatarUrl: dbAvatarUrl,
+            preferredLanguage: dbLanguage,
         });
     }, []);
 
@@ -108,8 +125,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(null);
     };
 
+    const logoutAllDevices = async () => {
+        await supabase.auth.signOut({ scope: 'global' });
+        setUser(null);
+    };
+
+    const refreshUser = useCallback(async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+            await mapUser(session.user);
+        }
+    }, [mapUser]);
+
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, logout }}>
+        <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, logout, logoutAllDevices, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

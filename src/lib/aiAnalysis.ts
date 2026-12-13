@@ -2,6 +2,7 @@
  * IASO Med - AI Medical Report Analysis Service
  * Uses Google Gemini via the secure server-side endpoint (/api/analyze).
  */
+import type { PreferredLanguage } from './utils';
 
 export interface ReportMarker {
     name: string;
@@ -22,7 +23,10 @@ export interface AnalysisResult {
 /**
  * Analyzes a medical report file via the server-side /api/analyze endpoint.
  */
-export async function analyzeMedicalReport(file: File): Promise<AnalysisResult> {
+export async function analyzeMedicalReport(
+    file: File,
+    preferredLanguage: PreferredLanguage = 'en',
+): Promise<AnalysisResult> {
     const base64Image = await fileToBase64(file);
     const base64Data = base64Image.split(',')[1];
     const mimeType = file.type || 'image/jpeg';
@@ -30,7 +34,7 @@ export async function analyzeMedicalReport(file: File): Promise<AnalysisResult> 
     const apiRes = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base64Data, mimeType })
+        body: JSON.stringify({ base64Data, mimeType, preferredLanguage })
     });
 
     if (!apiRes.ok) {

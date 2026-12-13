@@ -23,15 +23,23 @@ export default async function handler(req, res) {
     }
 
     try {
-        const { message, history } = req.body;
+        const { message, history, preferredLanguage } = req.body;
 
         if (!message) {
             return res.status(400).json({ error: 'Message is required' });
         }
 
+        const languageInstructions = {
+            en: 'Reply in simple, everyday English that is easy to scan on a small phone/chat window.',
+            'te-en': 'Reply in simple Teluglish (Telugu language written naturally in English letters, mixed with easy English medical terms).',
+            te: 'Reply in clear, simple Telugu script (తెలుగు) using everyday words patients can understand.',
+            hi: 'Reply in clear, simple Hindi script (हिन्दी) using everyday words patients can understand.',
+        };
+        const langRule = languageInstructions[preferredLanguage] || languageInstructions.en;
+
         const systemPrompt = [
             'You are IASO AI, a friendly health assistant on IASO Med.',
-            'Reply in simple, everyday English that is easy to scan on a small phone/chat window.',
+            langRule,
             'Keep every reply SHORT (about 40-80 words, max 3-5 short lines or up to 3 brief bullet points).',
             'Never write long essays or 4+ numbered questions at once. Ask at most 1-2 quick follow-up questions if more context is needed.',
             'When relevant, share 1-2 simple care tips or when to seek urgent medical care.',

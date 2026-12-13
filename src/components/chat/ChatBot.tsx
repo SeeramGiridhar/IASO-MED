@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Send, Bot, User, Loader2, Minus, Maximize2 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { useAuth } from '../../context/AuthContext';
+import { normalizePreferredLanguage } from '../../lib/utils';
 
 interface Message {
     role: 'user' | 'assistant';
@@ -10,6 +12,7 @@ interface Message {
 }
 
 export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean }) {
+    const { user } = useAuth();
     const [isOpen, setIsOpen] = useState(initialOpen);
     const [isMinimized, setIsMinimized] = useState(false);
     const [input, setInput] = useState('');
@@ -95,12 +98,18 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                 .join('\n');
 
             // 1. Try secure server-side endpoint first (/api/chat)
+            const storedLang = typeof window !== 'undefined' ? window.localStorage.getItem('iaso_preferred_language') : null;
+            const preferredLanguage = user?.preferredLanguage || normalizePreferredLanguage(storedLang);
             let serverSuccess = false;
             try {
                 const apiRes = await fetch('/api/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: userMessage.content, history: conversationHistory })
+                    body: JSON.stringify({
+                        message: userMessage.content,
+                        history: conversationHistory,
+                        preferredLanguage,
+                    })
                 });
 
                 if (apiRes.ok) {

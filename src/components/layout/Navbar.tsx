@@ -69,8 +69,12 @@ export default function Navbar() {
                                         <p className="text-xs font-bold text-gray-900 group-hover:text-primary-600 transition-colors uppercase tracking-tight">{user?.name}</p>
                                         <p className="text-[10px] text-gray-500 font-medium capitalize">{user?.role}</p>
                                     </div>
-                                    <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-primary-600 group-hover:bg-primary-50 transition-all">
-                                        <UserIcon className="w-5 h-5" />
+                                    <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-primary-600 group-hover:bg-primary-50 transition-all overflow-hidden">
+                                        {user?.avatarUrl ? (
+                                            <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+                                        ) : (
+                                            <UserIcon className="w-5 h-5" />
+                                        )}
                                     </div>
                                 </Link>
                                 <button
