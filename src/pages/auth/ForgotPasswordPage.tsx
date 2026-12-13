@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Heart, AlertCircle, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatAuthError } from '../../lib/utils';
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState('');
@@ -24,8 +25,7 @@ export default function ForgotPasswordPage() {
             if (resetError) throw resetError;
             setSent(true);
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : 'Failed to send password reset email.';
-            setError(msg);
+            setError(formatAuthError(err, 'Failed to send password reset email.'));
         } finally {
             setIsLoading(false);
         }

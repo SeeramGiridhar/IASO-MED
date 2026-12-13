@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Heart, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatAuthError } from '../../lib/utils';
 
 export default function LoginPage() {
     const navigate = useNavigate();
@@ -56,8 +57,7 @@ export default function LoginPage() {
                 navigate(role === 'doctor' ? '/doctor/dashboard' : '/patient/dashboard');
             }
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Invalid email or password';
-            setError(message || 'Invalid email or password');
+            setError(formatAuthError(err, 'Invalid email or password'));
         } finally {
             setIsLoading(false);
         }

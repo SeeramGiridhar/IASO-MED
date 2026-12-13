@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, User, Heart, Stethoscope, AlertCircle, Eye, EyeOff, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatAuthError } from '../../lib/utils';
 
 export default function RegisterPage() {
     const [searchParams] = useSearchParams();
@@ -89,8 +90,7 @@ export default function RegisterPage() {
 
             setRegisteredEmail(formData.email);
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'An error occurred during registration';
-            setError(message || 'An error occurred during registration');
+            setError(formatAuthError(err, 'An error occurred during registration'));
         } finally {
             setIsLoading(false);
         }
