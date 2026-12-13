@@ -18,6 +18,7 @@ interface PatientData {
 export default function PatientProfile() {
     const { user, logout, isLoading: authLoading } = useAuth();
     const [isLoading, setIsLoading] = useState(true);
+    const [hasLoaded, setHasLoaded] = useState(false);
 
     const [profile, setProfile] = useState<PatientData>({
         name: user?.name || 'Awaiting Setup',
@@ -65,6 +66,7 @@ export default function PatientProfile() {
             console.error('Error fetching patient profile:', err);
         } finally {
             setIsLoading(false);
+            setHasLoaded(true);
         }
     }, [user, authLoading]);
 
@@ -72,7 +74,7 @@ export default function PatientProfile() {
         fetchPatientData();
     }, [fetchPatientData]);
 
-    if (isLoading) {
+    if (isLoading && !hasLoaded) {
         return (
             <div className="min-h-[60vh] flex items-center justify-center">
                 <Loader2 className="w-10 h-10 text-primary-500 animate-spin" />

@@ -44,6 +44,7 @@ export default function DoctorProfile() {
     const { user, logout } = useAuth();
     const [profile, setProfile] = useState<DoctorProfileData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [hasLoaded, setHasLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [licenseInput, setLicenseInput] = useState('');
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -111,6 +112,7 @@ export default function DoctorProfile() {
             setError('Failed to load profile. Please check your connection and try again.');
         } finally {
             setIsLoading(false);
+            setHasLoaded(true);
         }
     }, [user]);
 
@@ -196,7 +198,7 @@ export default function DoctorProfile() {
         fetchDoctorProfile();
     }, [fetchDoctorProfile]);
 
-    if (isLoading) {
+    if (isLoading && !hasLoaded) {
         return (
             <div className="min-h-[60vh] flex items-center justify-center">
                 <Loader2 className="w-10 h-10 text-primary-500 animate-spin" />
