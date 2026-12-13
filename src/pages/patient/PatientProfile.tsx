@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { User, Phone, Heart, Bell, Shield, LogOut, ChevronRight, Camera, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import ChangePasswordCard from '../../components/profile/ChangePasswordCard';
 
 interface PatientData {
     name: string;
@@ -113,10 +114,14 @@ export default function PatientProfile() {
                         </div>
 
                         <div className="space-y-2">
-                            <button className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-2xl text-gray-700 hover:bg-gray-100 transition-all group">
+                            <button
+                                type="button"
+                                onClick={() => document.getElementById('security')?.scrollIntoView({ behavior: 'smooth' })}
+                                className="w-full flex items-center justify-between p-4 bg-gray-50 rounded-2xl text-gray-700 hover:bg-gray-100 transition-all group"
+                            >
                                 <div className="flex items-center gap-3">
                                     <Shield className="w-5 h-5 text-primary-500" />
-                                    <span className="text-sm font-semibold">Privacy & Security</span>
+                                    <span className="text-sm font-semibold">Privacy &amp; Security</span>
                                 </div>
                                 <ChevronRight className="w-4 h-4 text-gray-400 group-hover:translate-x-1 transition-transform" />
                             </button>
@@ -210,6 +215,8 @@ export default function PatientProfile() {
                             </div>
                         </div>
                     </div>
+
+                    <ChangePasswordCard email={profile.email} />
 
                     <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm">
                         <div className="flex items-center gap-3 mb-8 pb-4 border-b border-gray-50">

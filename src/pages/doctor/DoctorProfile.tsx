@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Star, ChevronRight, Camera, Stethoscope, Award, Building2, DollarSign, LogOut, Loader2, Globe, ShieldCheck, AlertCircle, Upload, Clock, XCircle, CheckCircle2, FileText, Pencil, Save, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import ChangePasswordCard from '../../components/profile/ChangePasswordCard';
 
 const SPECIALIZATIONS = [
     'General Medicine',
@@ -557,6 +558,11 @@ export default function DoctorProfile() {
                             <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                         </Link>
                     </div>
+
+                    <ChangePasswordCard
+                        email={profile?.profiles?.email || user?.email}
+                        className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
+                    />
                 </div>
             </div>
         </div>
