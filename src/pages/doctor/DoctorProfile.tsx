@@ -1,8 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, ChevronRight, Camera, Stethoscope, Award, Building2, DollarSign, LogOut, Loader2, Globe, ShieldCheck, AlertCircle, Upload, Clock, XCircle, CheckCircle2, FileText } from 'lucide-react';
+import { Star, ChevronRight, Camera, Stethoscope, Award, Building2, DollarSign, LogOut, Loader2, Globe, ShieldCheck, AlertCircle, Upload, Clock, XCircle, CheckCircle2, FileText, Pencil, Save, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+
+const SPECIALIZATIONS = [
+    'General Medicine',
+    'Cardiology',
+    'Dermatology',
+    'Neurology',
+    'Orthopedics',
+    'Pediatrics',
+    'Psychiatry',
+    'Gynecology',
+    'Ophthalmology',
+    'Oncology',
+    'Urology',
+    'Endocrinology',
+];
 
 interface DoctorProfileData {
     specialization?: string;
@@ -33,6 +48,17 @@ export default function DoctorProfile() {
     const [selectedFile, setSelectedFile] = useState<File | null>(null);
     const [isSubmittingCreds, setIsSubmittingCreds] = useState(false);
     const [credMessage, setCredMessage] = useState<string | null>(null);
+    const [isEditingProfile, setIsEditingProfile] = useState(false);
+    const [isSavingProfile, setIsSavingProfile] = useState(false);
+    const [profileMessage, setProfileMessage] = useState<string | null>(null);
+    const [editForm, setEditForm] = useState({
+        specialization: '',
+        experience_years: '',
+        education: '',
+        bio: '',
+        hospital_clinic: '',
+        consultation_fee: '',
+    });
 
     const fetchDoctorProfile = useCallback(async () => {
         if (!user) return;
@@ -70,6 +96,14 @@ export default function DoctorProfile() {
                 profiles: profileRecord || null,
             });
             setLicenseInput(data?.license_number || '');
+            setEditForm({
+                specialization: data?.specialization || '',
+                experience_years: data?.experience_years != null ? String(data.experience_years) : '',
+                education: data?.education || '',
+                bio: data?.bio || '',
+                hospital_clinic: data?.hospital_clinic || '',
+                consultation_fee: data?.consultation_fee != null ? String(data.consultation_fee) : '',
+            });
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error fetching doctor profile';
             console.error('Error fetching doctor profile:', msg);
@@ -121,6 +155,39 @@ export default function DoctorProfile() {
             setCredMessage(msg);
         } finally {
             setIsSubmittingCreds(false);
+        }
+    };
+
+    const handleSavePracticeProfile = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!user) return;
+        setIsSavingProfile(true);
+        setProfileMessage(null);
+        try {
+            const parsedExp = editForm.experience_years.trim() ? Number(editForm.experience_years) : null;
+            const parsedFee = editForm.consultation_fee.trim() ? Number(editForm.consultation_fee) : null;
+
+            const { error: updateErr } = await supabase
+                .from('doctors')
+                .update({
+                    specialization: editForm.specialization.trim() || null,
+                    experience_years: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
+                    education: editForm.education.trim() || null,
+                    bio: editForm.bio.trim() || null,
+                    hospital_clinic: editForm.hospital_clinic.trim() || null,
+                    consultation_fee: parsedFee !== null && Number.isFinite(parsedFee) ? parsedFee : null,
+                })
+                .eq('id', user.id);
+
+            if (updateErr) throw updateErr;
+            setIsEditingProfile(false);
+            setProfileMessage('Practice details updated successfully.');
+            await fetchDoctorProfile();
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Failed to save profile details.';
+            setProfileMessage(msg);
+        } finally {
+            setIsSavingProfile(false);
         }
     };
 
@@ -350,32 +417,136 @@ export default function DoctorProfile() {
                         </form>
                     </div>
 
-                    {/* Practice Details Selection */}
+                    {/* Practice Details & Editor */}
                     <div className="bg-white rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30">
-                        <div className="flex items-center gap-4 mb-10 pb-6 border-b border-gray-50">
-                            <div className="w-12 h-12 bg-primary-100 rounded-2xl flex items-center justify-center text-primary-600">
-                                <Building2 className="w-6 h-6" />
+                        <div className="flex flex-wrap items-center justify-between gap-4 mb-10 pb-6 border-b border-gray-50">
+                            <div className="flex items-center gap-4">
+                                <div className="w-12 h-12 bg-primary-100 rounded-2xl flex items-center justify-center text-primary-600">
+                                    <Building2 className="w-6 h-6" />
+                                </div>
+                                <h3 className="text-2xl font-black text-gray-900 tracking-tight">Practice Information</h3>
                             </div>
-                            <h3 className="text-2xl font-black text-gray-900 tracking-tight">Practice Information</h3>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsEditingProfile((prev) => !prev);
+                                    setProfileMessage(null);
+                                }}
+                                className="inline-flex items-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition-colors"
+                            >
+                                {isEditingProfile ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+                                {isEditingProfile ? 'Cancel Edit' : 'Edit Profile'}
+                            </button>
                         </div>
 
-                        <div className="grid md:grid-cols-2 gap-10 mb-10">
-                            <div className="space-y-4">
-                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Clinic Affiliation</p>
-                                <div className="bg-gray-50 p-5 rounded-2xl text-gray-900 font-bold border-2 border-white flex items-center gap-3">
-                                    <div className="w-2 h-2 rounded-full bg-primary-500" />
-                                    {profile?.hospital_clinic || 'Not provided'}
+                        {profileMessage && (
+                            <p className="mb-6 text-xs font-semibold text-primary-700 bg-primary-50 px-4 py-3 rounded-xl border border-primary-100">
+                                {profileMessage}
+                            </p>
+                        )}
+
+                        {isEditingProfile ? (
+                            <form onSubmit={handleSavePracticeProfile} className="space-y-6 mb-10">
+                                <div className="grid md:grid-cols-2 gap-5">
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Specialization</label>
+                                        <select
+                                            value={editForm.specialization}
+                                            onChange={(e) => setEditForm({ ...editForm, specialization: e.target.value })}
+                                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        >
+                                            <option value="">Select specialization</option>
+                                            {SPECIALIZATIONS.map((spec) => (
+                                                <option key={spec} value={spec}>{spec}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Years of Experience</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="70"
+                                            value={editForm.experience_years}
+                                            onChange={(e) => setEditForm({ ...editForm, experience_years: e.target.value })}
+                                            placeholder="e.g. 8"
+                                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Clinic / Hospital</label>
+                                        <input
+                                            type="text"
+                                            value={editForm.hospital_clinic}
+                                            onChange={(e) => setEditForm({ ...editForm, hospital_clinic: e.target.value })}
+                                            placeholder="e.g. Apollo Health Clinic"
+                                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Consultation Fee ($)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={editForm.consultation_fee}
+                                            onChange={(e) => setEditForm({ ...editForm, consultation_fee: e.target.value })}
+                                            placeholder="e.g. 50"
+                                            className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Education &amp; Degrees</label>
+                                    <input
+                                        type="text"
+                                        value={editForm.education}
+                                        onChange={(e) => setEditForm({ ...editForm, education: e.target.value })}
+                                        placeholder="e.g. MBBS, MD (Internal Medicine)"
+                                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Professional Bio</label>
+                                    <textarea
+                                        rows={3}
+                                        value={editForm.bio}
+                                        onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
+                                        placeholder="Brief summary of clinical focus and patient care philosophy..."
+                                        className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    />
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={isSavingProfile}
+                                    className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition-all disabled:opacity-60"
+                                >
+                                    {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                    Save Practice Details
+                                </button>
+                            </form>
+                        ) : (
+                            <div className="grid md:grid-cols-2 gap-10 mb-10">
+                                <div className="space-y-4">
+                                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Clinic Affiliation</p>
+                                    <div className="bg-gray-50 p-5 rounded-2xl text-gray-900 font-bold border-2 border-white flex items-center gap-3">
+                                        <div className="w-2 h-2 rounded-full bg-primary-500" />
+                                        {profile?.hospital_clinic || 'Not provided'}
+                                    </div>
+                                </div>
+                                <div className="space-y-4">
+                                    <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Consultation Fee</p>
+                                    <div className="bg-primary-600 p-5 rounded-2xl text-white font-black text-xl flex items-center gap-3 shadow-lg shadow-primary-500/20">
+                                        <DollarSign className="w-6 h-6 bg-white/20 rounded-lg p-1" />
+                                        {profile?.consultation_fee != null ? `$${profile.consultation_fee}` : 'Not provided'}
+                                        <span className="text-xs font-bold text-white/60 ml-auto uppercase tracking-tighter">Per Session</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div className="space-y-4">
-                                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Consultation Fee</p>
-                                <div className="bg-primary-600 p-5 rounded-2xl text-white font-black text-xl flex items-center gap-3 shadow-lg shadow-primary-500/20">
-                                    <DollarSign className="w-6 h-6 bg-white/20 rounded-lg p-1" />
-                                    {profile?.consultation_fee != null ? `$${profile.consultation_fee}` : 'Not provided'}
-                                    <span className="text-xs font-bold text-white/60 ml-auto uppercase tracking-tighter">Per Session</span>
-                                </div>
-                            </div>
-                        </div>
+                        )}
 
                         <Link
                             to="/doctor/schedule"

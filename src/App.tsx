@@ -21,6 +21,7 @@ const PatientDashboard = lazy(() => import('./pages/patient/PatientDashboard'));
 const ReportUpload = lazy(() => import('./pages/patient/ReportUpload'));
 const ReportList = lazy(() => import('./pages/patient/ReportList'));
 const ReportAnalysis = lazy(() => import('./pages/patient/ReportAnalysis'));
+const HealthTrendsPage = lazy(() => import('./pages/patient/HealthTrendsPage'));
 const DoctorSearch = lazy(() => import('./pages/patient/DoctorSearch'));
 const AppointmentBooking = lazy(() => import('./pages/patient/AppointmentBooking'));
 const PatientProfile = lazy(() => import('./pages/patient/PatientProfile'));
@@ -79,6 +80,11 @@ function App() {
               <Route path="/patient/reports/:reportId" element={
                 <ProtectedRoute allowedRole="patient">
                   <ReportAnalysis />
+                </ProtectedRoute>
+              } />
+              <Route path="/patient/trends" element={
+                <ProtectedRoute allowedRole="patient">
+                  <HealthTrendsPage />
                 </ProtectedRoute>
               } />
               <Route path="/patient/doctors" element={

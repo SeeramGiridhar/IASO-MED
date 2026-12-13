@@ -39,6 +39,7 @@ export default function Navbar() {
                                 <>
                                     <Link to="/patient/dashboard" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Dashboard</Link>
                                     <Link to="/patient/reports" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Reports</Link>
+                                    <Link to="/patient/trends" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Trends</Link>
                                     <Link to="/patient/doctors" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Find Doctors</Link>
                                     <Link to="/patient/messages" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Messages</Link>
                                 </>
