@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom';
 import { Lock, Heart, AlertCircle, CheckCircle2, Loader2, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { clearInitialPasswordRecovery, initialPasswordRecovery, supabase } from '../../lib/supabase';
+import PatternSetupBox from '../../components/auth/PatternSetupBox';
 
 export default function ResetPasswordPage() {
-    const { isAuthenticated, isLoading } = useAuth();
+    const { user, isAuthenticated, isLoading } = useAuth();
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(initialPasswordRecovery.error);
+    const [resetUserId, setResetUserId] = useState<string | null>(null);
+    const [patternSaved, setPatternSaved] = useState(false);
     const [updated, setUpdated] = useState(false);
     const [recoveryEventSeen, setRecoveryEventSeen] = useState(false);
 
@@ -46,16 +49,33 @@ export default function ResetPasswordPage() {
 
         setIsSubmitting(true);
         try {
-            const { error: updateError } = await supabase.auth.updateUser({ password });
+            const { data: updateData, error: updateError } = await supabase.auth.updateUser({ password });
             if (updateError) throw updateError;
-            await supabase.auth.signOut();
-            setUpdated(true);
+            const uid = updateData.user?.id || user?.id || null;
+            if (uid) {
+                setResetUserId(uid);
+            } else {
+                await supabase.auth.signOut();
+                setUpdated(true);
+            }
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Failed to update password.';
             setError(msg);
         } finally {
             setIsSubmitting(false);
         }
+    };
+
+    const finishReset = async (disableOldPattern = false) => {
+        if (disableOldPattern) {
+            try {
+                await supabase.rpc('disable_security_pattern');
+            } catch {
+                // Ignore if no pattern was previously set
+            }
+        }
+        await supabase.auth.signOut();
+        setUpdated(true);
     };
 
     return (
@@ -81,9 +101,15 @@ export default function ResetPasswordPage() {
                         <div className="text-center space-y-6">
                             <div className="p-5 bg-green-50 border border-green-100 rounded-2xl flex flex-col items-center gap-2 text-green-800">
                                 <CheckCircle2 className="w-8 h-8 text-green-600" />
-                                <p className="font-bold text-sm">Password updated successfully!</p>
+                                <p className="font-bold text-sm">
+                                    {patternSaved
+                                        ? 'Password and 3x3 security pattern updated!'
+                                        : 'Password updated successfully!'}
+                                </p>
                                 <p className="text-xs text-green-700 leading-relaxed">
-                                    Please sign in using your new password.
+                                    {patternSaved
+                                        ? 'Sign in with your new password, then draw your new 3x3 pattern to unlock.'
+                                        : 'Please sign in using your new password.'}
                                 </p>
                             </div>
                             <Link
@@ -93,6 +119,33 @@ export default function ResetPasswordPage() {
                                 Sign In with New Password
                                 <ArrowRight className="w-4 h-4" />
                             </Link>
+                        </div>
+                    ) : resetUserId ? (
+                        <div className="space-y-5">
+                            <div className="p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-3 text-green-800 text-xs font-semibold">
+                                <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
+                                <span>Password updated! Set up an optional 3x3 security pattern below, or skip to Sign In.</span>
+                            </div>
+
+                            <PatternSetupBox
+                                userId={resetUserId}
+                                onSuccess={async () => {
+                                    setPatternSaved(true);
+                                    await finishReset(false);
+                                }}
+                                onCancel={() => { void finishReset(false); }}
+                                cancelLabel="Skip & Sign In"
+                            />
+
+                            <div className="text-center pt-2 border-t border-gray-100">
+                                <button
+                                    type="button"
+                                    onClick={() => { void finishReset(true); }}
+                                    className="text-xs font-semibold text-gray-500 hover:text-red-600"
+                                >
+                                    Disable previous pattern lock &amp; Sign In
+                                </button>
+                            </div>
                         </div>
                     ) : initialPasswordRecovery.status === 'callback' && isLoading && !recoveryEventSeen ? (
                         <div className="py-8 flex flex-col items-center">

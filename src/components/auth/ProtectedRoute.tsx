@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getHomeRouteForRole } from '../../lib/utils';
+import PatternLockGate from './PatternLockGate';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
@@ -8,7 +9,7 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
-    const { user, isAuthenticated, isLoading } = useAuth();
+    const { user, isAuthenticated, isLoading, isPatternLocked } = useAuth();
     const location = useLocation();
 
     if (isLoading) {
@@ -25,6 +26,10 @@ export default function ProtectedRoute({ children, allowedRole }: ProtectedRoute
 
     if (allowedRole && user?.role !== allowedRole) {
         return <Navigate to={getHomeRouteForRole(user?.role)} replace />;
+    }
+
+    if (isPatternLocked) {
+        return <PatternLockGate />;
     }
 
     return <>{children}</>;

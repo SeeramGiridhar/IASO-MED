@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { calculateAge, DEFAULT_NOTIFICATION_PREFS, parseNotificationPrefs, type NotificationPrefs } from '../../lib/utils';
 import AvatarUpload from '../../components/profile/AvatarUpload';
 import ChangePasswordCard from '../../components/profile/ChangePasswordCard';
+import PatternLockCard from '../../components/profile/PatternLockCard';
 import AiPreferencesCard from '../../components/profile/AiPreferencesCard';
 import MedicalDataExportCard from '../../components/profile/MedicalDataExportCard';
 import AccountControlsCard from '../../components/profile/AccountControlsCard';
@@ -547,6 +548,8 @@ export default function PatientProfile() {
                     </div>
 
                     <ChangePasswordCard email={profile.email} />
+
+                    <PatternLockCard />
 
                     {user && (
                         <AiPreferencesCard userId={user.id} />

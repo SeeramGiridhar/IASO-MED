@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 import { DEFAULT_NOTIFICATION_PREFS, parseNotificationPrefs, type NotificationPrefs } from '../../lib/utils';
 import AvatarUpload from '../../components/profile/AvatarUpload';
 import ChangePasswordCard from '../../components/profile/ChangePasswordCard';
+import PatternLockCard from '../../components/profile/PatternLockCard';
 import AiPreferencesCard from '../../components/profile/AiPreferencesCard';
 import AccountControlsCard from '../../components/profile/AccountControlsCard';
 import NotificationPreferencesCard from '../../components/profile/NotificationPreferencesCard';
@@ -624,6 +625,8 @@ export default function DoctorProfile() {
                         email={profile?.profiles?.email || user?.email}
                         className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30"
                     />
+
+                    <PatternLockCard className="rounded-[3rem] border-2 border-gray-50 p-10 shadow-xl shadow-gray-100/30" />
 
                     {user && (
                         <AiPreferencesCard
