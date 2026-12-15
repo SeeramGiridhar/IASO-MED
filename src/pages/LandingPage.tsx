@@ -174,6 +174,9 @@ export default function LandingPage() {
                                     <p className="text-xs text-gray-700 leading-relaxed">
                                         Blood panel shows optimal kidney &amp; lipid profiles. Fasting glucose is slightly elevated above normal baseline. Consider reviewing diet with a physician.
                                     </p>
+                                    <p className="text-[11px] text-primary-800/80 font-medium mt-2 pt-2 border-t border-primary-100">
+                                        Medical Disclaimer: AI insights are for educational health literacy only — not medical advice or a substitute for a licensed doctor.
+                                    </p>
                                 </div>
 
                                 {/* Specialist Callout */}

@@ -11,6 +11,46 @@ interface Message {
     timestamp: Date;
 }
 
+function renderInlineBold(text: string) {
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+            return <strong key={i} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>;
+        }
+        return part;
+    });
+}
+
+function renderFormattedMessage(content: string) {
+    const lines = content.split('\n');
+    return (
+        <div className="space-y-1.5">
+            {lines.map((rawLine, idx) => {
+                const line = rawLine.trim();
+                if (!line) return <div key={idx} className="h-1" />;
+                if (line === '***' || line === '---') {
+                    return <hr key={idx} className="border-gray-200 my-1.5" />;
+                }
+                if (line.startsWith('### ')) {
+                    return <p key={idx} className="font-bold text-gray-900 text-xs uppercase tracking-wide pt-1">{renderInlineBold(line.slice(4))}</p>;
+                }
+                if (line.startsWith('## ')) {
+                    return <p key={idx} className="font-bold text-gray-900 text-sm pt-1">{renderInlineBold(line.slice(3))}</p>;
+                }
+                if (/^[*-]\s+/.test(line)) {
+                    return (
+                        <div key={idx} className="flex items-start gap-1.5 pl-1">
+                            <span className="text-primary-600 font-bold leading-5">•</span>
+                            <span>{renderInlineBold(line.replace(/^[*-]\s+/, ''))}</span>
+                        </div>
+                    );
+                }
+                return <p key={idx}>{renderInlineBold(line)}</p>;
+            })}
+        </div>
+    );
+}
+
 export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean }) {
     const { user } = useAuth();
     const [isOpen, setIsOpen] = useState(initialOpen);
@@ -227,10 +267,10 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                                             <div className={clsx(
                                                 "p-3.5 rounded-2xl text-sm leading-relaxed",
                                                 message.role === 'user'
-                                                    ? "bg-primary-600 text-white rounded-tr-none shadow-sm"
-                                                    : "bg-gray-50 text-gray-800 rounded-tl-none border border-gray-100 whitespace-pre-line"
+                                                    ? "bg-primary-600 text-white rounded-tr-none shadow-sm whitespace-pre-line"
+                                                    : "bg-gray-50 text-gray-800 rounded-tl-none border border-gray-100"
                                             )}>
-                                                {message.content}
+                                                {message.role === 'user' ? message.content : renderFormattedMessage(message.content)}
                                                 <div className={clsx(
                                                     "text-[9px] mt-1 text-right",
                                                     message.role === 'user' ? "text-primary-200" : "text-gray-400"

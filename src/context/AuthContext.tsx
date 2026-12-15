@@ -13,6 +13,8 @@ interface User {
     email: string;
     role: UserRole;
     avatarUrl?: string;
+    phone?: string;
+    dateOfBirth?: string;
     preferredLanguage: PreferredLanguage;
 }
 
@@ -86,6 +88,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             email: supabaseUser.email || '',
             role: dbRole,
             avatarUrl: dbAvatarUrl,
+            phone: (supabaseUser.user_metadata?.phone as string) || undefined,
+            dateOfBirth: (supabaseUser.user_metadata?.date_of_birth as string) || undefined,
             preferredLanguage: dbLanguage,
         });
     }, []);
@@ -93,6 +97,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     useEffect(() => {
         let isMounted = true;
         let requestSeq = 0;
+
+        // Safety fallback so ProtectedRoute never hangs indefinitely on reload
+        const bootSafetyTimer = setTimeout(() => {
+            if (isMounted) setIsLoading(false);
+        }, 6000);
 
         const syncSession = (supabaseUser: SupabaseUser | null) => {
             const seq = ++requestSeq;
@@ -108,7 +117,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // Defer profile lookup so PostgREST doesn't call getSession() inside GoTrue's auth lock
             setTimeout(() => {
                 if (!isMounted || seq !== requestSeq) return;
-                void mapUser(supabaseUser).finally(() => {
+                const withTimeout = Promise.race([
+                    mapUser(supabaseUser),
+                    new Promise<void>((resolve) => setTimeout(resolve, 4500)),
+                ]);
+                void withTimeout.finally(() => {
                     if (isMounted && seq === requestSeq) {
                         setIsLoading(false);
                     }
@@ -134,6 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => {
             isMounted = false;
             requestSeq++;
+            clearTimeout(bootSafetyTimer);
             subscription.unsubscribe();
         };
     }, [mapUser]);

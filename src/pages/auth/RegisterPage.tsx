@@ -13,6 +13,7 @@ export default function RegisterPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [showPassword, setShowPassword] = useState(false);
+    const [acceptedConsent, setAcceptedConsent] = useState(false);
     const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
@@ -372,6 +373,25 @@ export default function RegisterPage() {
 
                     <form onSubmit={step === totalSteps ? handleSubmit : (e) => { e.preventDefault(); setStep(step + 1); }}>
                         {userType === 'patient' ? renderPatientStep() : renderDoctorStep()}
+
+                        {step === totalSteps && (
+                            <label className="mt-6 flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    required
+                                    checked={acceptedConsent}
+                                    onChange={(e) => setAcceptedConsent(e.target.checked)}
+                                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                />
+                                <span>
+                                    I agree to the{' '}
+                                    <Link to="/terms" className="font-semibold text-primary-600 hover:underline">Terms of Service</Link>
+                                    {' '}and{' '}
+                                    <Link to="/privacy" className="font-semibold text-primary-600 hover:underline">Privacy Policy</Link>
+                                    {' '}(DPDP health data consent), and understand IASO Med AI is not medical advice.
+                                </span>
+                            </label>
+                        )}
 
                         <div className="flex gap-3 mt-8">
                             {step > 1 && (

@@ -116,7 +116,7 @@ export default function DoctorReportsReview() {
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search by report title or patient name... (debounced 300ms)"
+                        placeholder="Search by report title or patient name..."
                         className="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-gray-50 focus:border-primary-500 focus:ring-0 transition-all text-sm font-medium"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

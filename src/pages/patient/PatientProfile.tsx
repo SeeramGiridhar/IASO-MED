@@ -102,11 +102,11 @@ export default function PatientProfile() {
                     .maybeSingle(),
             ]);
 
-            const rawDob = patientRecord?.date_of_birth || '';
+            const rawDob = patientRecord?.date_of_birth || user.dateOfBirth || '';
             const nextData: PatientData = {
                 name: profileRecord?.full_name || user.name || 'Patient',
                 email: profileRecord?.email || user.email || '',
-                phone: profileRecord?.phone || '',
+                phone: profileRecord?.phone || user.phone || '',
                 avatarUrl: profileRecord?.avatar_url || null,
                 rawDob,
                 dob: rawDob ? new Date(rawDob).toLocaleDateString() : 'Not provided',
@@ -472,7 +472,7 @@ export default function PatientProfile() {
                                 </div>
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Email Address</p>
-                                    <div className="bg-gray-50 p-4 rounded-xl text-gray-900 font-medium border border-gray-100">
+                                    <div className="bg-gray-50 p-4 rounded-xl text-gray-900 font-medium border border-gray-100 break-all">
                                         {profile.email}
                                     </div>
                                 </div>
