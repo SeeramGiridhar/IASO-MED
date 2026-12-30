@@ -47,5 +47,11 @@
     { "source": "/doctor/:path*", "destination": "/_app.html" },
     { "source": "/admin", "destination": "/_app.html" },
     { "source": "/admin/:path*", "destination": "/_app.html" }
+  ],
+  "crons": [
+    {
+      "path": "/api/keep-alive",
+      "schedule": "0 4 * * *"
+    }
   ]
 }
