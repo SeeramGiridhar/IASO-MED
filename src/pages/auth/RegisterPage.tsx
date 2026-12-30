@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, User, Heart, Stethoscope, AlertCircle, Eye, EyeOff, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatAuthError } from '../../lib/utils';
 
 export default function RegisterPage() {
-    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const roleParam = searchParams.get('role');
+    const initialRole = roleParam === 'doctor' || roleParam === 'patient' ? roleParam : null;
     const [step, setStep] = useState(1);
-    const [userType, setUserType] = useState<'patient' | 'doctor' | null>(null);
+    const [userType, setUserType] = useState<'patient' | 'doctor' | null>(initialRole);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [showPassword, setShowPassword] = useState(false);
+    const [acceptedConsent, setAcceptedConsent] = useState(false);
+    const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
 
     const [formData, setFormData] = useState({
         fullName: '',
@@ -78,25 +83,46 @@ export default function RegisterPage() {
                 password: formData.password,
                 options: {
                     data: metadata,
-                    emailRedirectTo: `${window.location.origin}/login`
+                    emailRedirectTo: `${window.location.origin}/verify-email`
                 }
             });
 
             if (signUpError) throw signUpError;
 
-            // In a real app, we'd wait for email confirmation or create profiles entry
-            // But our SQL trigger handles profile creation.
-            alert('Registration successful! Please check your email or sign in.');
-            navigate('/login');
+            setRegisteredEmail(formData.email);
         } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'An error occurred during registration';
-            setError(message || 'An error occurred during registration');
+            setError(formatAuthError(err, 'An error occurred during registration'));
         } finally {
             setIsLoading(false);
         }
     };
 
     const totalSteps = 3;
+
+    if (registeredEmail) {
+        return (
+            <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gradient-to-br from-primary-50 via-white to-secondary-50 py-12 px-4">
+                <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl shadow-gray-200/60 border border-gray-100 p-8 sm:p-10 text-center space-y-6">
+                    <div className="w-16 h-16 bg-primary-50 border border-primary-100 rounded-2xl flex items-center justify-center mx-auto text-primary-600">
+                        <Mail className="w-8 h-8" />
+                    </div>
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900">Check Your Email</h1>
+                        <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                            We sent a verification link to <strong>{registeredEmail}</strong>. Click the confirmation link in your Gmail to verify your email address.
+                        </p>
+                    </div>
+                    <Link
+                        to="/login"
+                        className="w-full py-3.5 px-6 bg-primary-600 hover:bg-primary-700 text-white font-bold rounded-2xl transition-all inline-flex items-center justify-center gap-2"
+                    >
+                        Go to Sign In
+                        <ArrowRight className="w-4 h-4" />
+                    </Link>
+                </div>
+            </div>
+        );
+    }
 
     if (!userType) {
         return (
@@ -304,6 +330,23 @@ export default function RegisterPage() {
         <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gray-50 py-12 px-4">
             <div className="relative w-full max-w-md">
                 <div className="bg-white rounded-3xl shadow-xl border border-gray-100 p-8">
+                    <div className="flex items-center justify-between mb-4">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setUserType(null);
+                                setStep(1);
+                                setError(null);
+                            }}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 hover:text-primary-600 transition-colors"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            Change Role
+                        </button>
+                        <Link to="/login" className="text-xs font-bold text-primary-600 hover:text-primary-700">
+                            Sign in
+                        </Link>
+                    </div>
                     <div className="text-center mb-6">
                         <Link to="/" className="inline-flex items-center gap-2">
                             <div className="w-10 h-10 rounded-xl bg-primary-600 flex items-center justify-center shadow-lg"><Heart className="w-5 h-5 text-white" /></div>
@@ -331,6 +374,25 @@ export default function RegisterPage() {
                     <form onSubmit={step === totalSteps ? handleSubmit : (e) => { e.preventDefault(); setStep(step + 1); }}>
                         {userType === 'patient' ? renderPatientStep() : renderDoctorStep()}
 
+                        {step === totalSteps && (
+                            <label className="mt-6 flex items-start gap-2.5 text-xs text-gray-600 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    required
+                                    checked={acceptedConsent}
+                                    onChange={(e) => setAcceptedConsent(e.target.checked)}
+                                    className="mt-0.5 w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                />
+                                <span>
+                                    I agree to the{' '}
+                                    <Link to="/terms" className="font-semibold text-primary-600 hover:underline">Terms of Service</Link>
+                                    {' '}and{' '}
+                                    <Link to="/privacy" className="font-semibold text-primary-600 hover:underline">Privacy Policy</Link>
+                                    {' '}(DPDP health data consent), and understand IASO Med AI is not medical advice.
+                                </span>
+                            </label>
+                        )}
+
                         <div className="flex gap-3 mt-8">
                             {step > 1 && (
                                 <button type="button" onClick={() => setStep(step - 1)} className="px-6 py-3 border-2 border-gray-100 rounded-xl font-bold text-gray-500 hover:bg-gray-50 transition-all flex items-center gap-2">
@@ -347,6 +409,11 @@ export default function RegisterPage() {
                             </button>
                         </div>
                     </form>
+
+                    <p className="mt-6 text-center text-sm text-gray-600">
+                        Already have an account?{' '}
+                        <Link to="/login" className="font-semibold text-primary-600 hover:text-primary-700">Sign in</Link>
+                    </p>
                 </div>
             </div>
         </div>

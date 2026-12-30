@@ -121,7 +121,7 @@ export default function DoctorSearch() {
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search name or specialization... (debounced 300ms)"
+                        placeholder="Search name or specialization..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="w-full pl-12 pr-4 py-3.5 bg-white border-2 border-gray-100 rounded-2xl text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none transition-all shadow-sm shadow-gray-100/50"

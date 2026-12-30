@@ -11,11 +11,19 @@ export default async function handler(req, res) {
     }
 
     try {
-        const { base64Data, mimeType } = req.body;
+        const { base64Data, mimeType, preferredLanguage } = req.body;
 
         if (!base64Data) {
             return res.status(400).json({ error: 'Missing image data' });
         }
+
+        const languageNotes = {
+            en: 'Write summary, keyFindings, and recommendations in simple patient-friendly English.',
+            'te-en': 'Write summary, keyFindings, and recommendations in simple Teluglish (Telugu written in English letters) while keeping JSON keys and status/severity enums in English.',
+            te: 'Write summary, keyFindings, and recommendations in simple Telugu script (తెలుగు) while keeping JSON keys and status/severity enums in English.',
+            hi: 'Write summary, keyFindings, and recommendations in simple Hindi script (हिन्दी) while keeping JSON keys and status/severity enums in English.',
+        };
+        const langInstruction = languageNotes[preferredLanguage] || languageNotes.en;
 
         const promptText = `You are a medical AI assistant specialized in analyzing medical reports. Your role is to:
 1. Extract and interpret key medical data from report images accurately
@@ -47,7 +55,8 @@ IMPORTANT:
 - If quantitative test values are present, extract them into the markers array with status ("normal", "warning", or "critical")
 - If no quantitative laboratory values exist (e.g. prescription, scan, notes), leave "markers": []
 - In recommendations, always state that this is an AI assistive review and certified medical consultation is required
-- severity must be exactly one of: "normal", "warning", or "critical"`;
+- severity must be exactly one of: "normal", "warning", or "critical"
+- ${langInstruction}`;
 
         const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', {
             method: 'POST',

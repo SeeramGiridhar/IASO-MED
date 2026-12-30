@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Send, Bot, User, Loader2, Minus, Maximize2 } from 'lucide-react';
 import { clsx } from 'clsx';
+import { useAuth } from '../../context/AuthContext';
+import { normalizePreferredLanguage } from '../../lib/utils';
 
 interface Message {
     role: 'user' | 'assistant';
@@ -9,8 +11,49 @@ interface Message {
     timestamp: Date;
 }
 
-export default function ChatBot() {
-    const [isOpen, setIsOpen] = useState(false);
+function renderInlineBold(text: string) {
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, i) => {
+        if (part.startsWith('**') && part.endsWith('**')) {
+            return <strong key={i} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>;
+        }
+        return part;
+    });
+}
+
+function renderFormattedMessage(content: string) {
+    const lines = content.split('\n');
+    return (
+        <div className="space-y-1.5">
+            {lines.map((rawLine, idx) => {
+                const line = rawLine.trim();
+                if (!line) return <div key={idx} className="h-1" />;
+                if (line === '***' || line === '---') {
+                    return <hr key={idx} className="border-gray-200 my-1.5" />;
+                }
+                if (line.startsWith('### ')) {
+                    return <p key={idx} className="font-bold text-gray-900 text-xs uppercase tracking-wide pt-1">{renderInlineBold(line.slice(4))}</p>;
+                }
+                if (line.startsWith('## ')) {
+                    return <p key={idx} className="font-bold text-gray-900 text-sm pt-1">{renderInlineBold(line.slice(3))}</p>;
+                }
+                if (/^[*-]\s+/.test(line)) {
+                    return (
+                        <div key={idx} className="flex items-start gap-1.5 pl-1">
+                            <span className="text-primary-600 font-bold leading-5">•</span>
+                            <span>{renderInlineBold(line.replace(/^[*-]\s+/, ''))}</span>
+                        </div>
+                    );
+                }
+                return <p key={idx}>{renderInlineBold(line)}</p>;
+            })}
+        </div>
+    );
+}
+
+export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean }) {
+    const { user } = useAuth();
+    const [isOpen, setIsOpen] = useState(initialOpen);
     const [isMinimized, setIsMinimized] = useState(false);
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState<Message[]>([
@@ -47,19 +90,30 @@ export default function ChatBot() {
         return () => window.removeEventListener('open-iaso-chat', handleOpenChat);
     }, []);
 
+    const cleanChatText = (text: string): string =>
+        text
+            .replace(/^#{1,6}\s+/gm, '')
+            .replace(/^\s*[-*]\s+/gm, '• ')
+            .replace(/\*\*([^*]+)\*\*/g, '$1')
+            .replace(/__([^_]+)__/g, '$1')
+            .replace(/\*([^\s*][^*\n]*?[^\s*]|\S)\*/g, '$1')
+            .replace(/`([^`]+)`/g, '$1')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+
     const getDemoResponse = (userInput: string): string => {
         const query = userInput.toLowerCase();
 
         if (query.includes('blood') || query.includes('test') || query.includes('lab')) {
-            return "I can help you understand blood test results! Common blood tests include CBC (Complete Blood Count), lipid panels, and glucose levels. For personalized live AI insights, configure your Gemini API key in your .env file or consult with a doctor.";
+            return "I can help explain blood tests like CBC, lipid panels, and glucose. Upload your report in 'Upload Report' for a quick summary, or consult a doctor if anything looks off.";
         } else if (query.includes('report') || query.includes('analysis')) {
-            return "I can analyze medical reports and provide patient-friendly explanations. Upload your report through the 'Upload Report' section. Configure your Gemini API key for instant AI analysis, or consult one of our verified specialists.";
+            return "You can upload your lab report in the 'Upload Report' section for an easy summary, or share it with one of our verified doctors.";
         } else if (query.includes('appointment') || query.includes('doctor')) {
-            return "You can book appointments with verified doctors through our platform! Go to the 'Find Doctors' section to search for specialists based on your needs.";
+            return "Go to 'Find Doctors' to search verified specialists and book an appointment.";
         } else if (query.includes('help') || query.includes('how')) {
-            return "I'm IASO AI, your medical assistant! I can help you:\n• Understand medical reports\n• Explain blood test results\n• Find the right doctors\n• Book appointments\n• Answer health questions\n\nAsk me any question and I'll do my best to assist!";
+            return "I can help you:\n• Understand medical reports & blood tests\n• Find doctors & book appointments\n• Answer general health questions";
         } else {
-            return "Thank you for your question! I can help you navigate the IASO Med platform, explain symptoms, understand reports, and book appointments with doctors. How can I assist you right now?";
+            return "I can help explain symptoms, lab reports, or help you book a doctor. What would you like help with?";
         }
     };
 
@@ -77,18 +131,25 @@ export default function ChatBot() {
         setIsLoading(true);
 
         try {
-            // Build conversation history for Gemini
+            // Build recent conversation history for Gemini
             const conversationHistory = messages
+                .slice(-8)
                 .map(m => `${m.role === 'user' ? 'User' : 'Model'}: ${m.content}`)
                 .join('\n');
 
             // 1. Try secure server-side endpoint first (/api/chat)
+            const storedLang = typeof window !== 'undefined' ? window.localStorage.getItem('iaso_preferred_language') : null;
+            const preferredLanguage = user?.preferredLanguage || normalizePreferredLanguage(storedLang);
             let serverSuccess = false;
             try {
                 const apiRes = await fetch('/api/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: userMessage.content, history: conversationHistory })
+                    body: JSON.stringify({
+                        message: userMessage.content,
+                        history: conversationHistory,
+                        preferredLanguage,
+                    })
                 });
 
                 if (apiRes.ok) {
@@ -96,7 +157,7 @@ export default function ChatBot() {
                     if (data.text) {
                         const assistantMessage: Message = {
                             role: 'assistant',
-                            content: data.text,
+                            content: cleanChatText(data.text),
                             timestamp: new Date()
                         };
                         setMessages(prev => [...prev, assistantMessage]);
@@ -112,69 +173,22 @@ export default function ChatBot() {
                 return;
             }
 
-            // 2. Client fallback with VITE_GEMINI_API_KEY if present
-            const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-
-            if (!apiKey) {
-                // Mock response if no API key is provided
-                setTimeout(() => {
-                    const mockResponse: Message = {
-                        role: 'assistant',
-                        content: getDemoResponse(userMessage.content),
-                        timestamp: new Date()
-                    };
-                    setMessages(prev => [...prev, mockResponse]);
-                    setIsLoading(false);
-                }, 800);
-                return;
-            }
-
-            const fullPrompt = `You are IASO AI, a helpful and professional medical assistant for the IASO Med platform. You help patients understand their medical reports and symptoms. Always include a disclaimer that you are an AI and not a replacement for professional medical advice.
-
-${conversationHistory}
-User: ${userMessage.content}
-Model:`;
-
-            const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-goog-api-key': apiKey,
-                },
-                body: JSON.stringify({
-                    contents: [{
-                        parts: [{
-                            text: fullPrompt
-                        }]
-                    }]
-                })
-            });
-
-            const data = await response.json();
-
-            if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
-                const assistantMessage: Message = {
+            // Fallback demo response when serverless /api/chat is unavailable (never use client API keys)
+            setTimeout(() => {
+                const mockResponse: Message = {
                     role: 'assistant',
-                    content: data.candidates[0].content.parts[0].text,
+                    content: getDemoResponse(userMessage.content),
                     timestamp: new Date()
                 };
-                setMessages(prev => [...prev, assistantMessage]);
-            } else if (data.error) {
-                throw new Error(data.error.message || 'Gemini API error');
-            } else {
-                throw new Error('Invalid response from AI');
-            }
+                setMessages(prev => [...prev, mockResponse]);
+                setIsLoading(false);
+            }, 600);
         } catch (error: unknown) {
             console.error('Chat error:', error);
 
-            let errorContent = "I'm sorry, I encountered an error. Please try again later.";
-            if (error instanceof Error && error.message.includes('API key')) {
-                errorContent = "⚠️ API key issue detected. Please check your Gemini API configuration in .env.";
-            }
-
             const errorMessage: Message = {
                 role: 'assistant',
-                content: errorContent,
+                content: "I'm sorry, I encountered an error reaching the health assistant service. Please try again later.",
                 timestamp: new Date()
             };
             setMessages(prev => [...prev, errorMessage]);
@@ -253,10 +267,10 @@ Model:`;
                                             <div className={clsx(
                                                 "p-3.5 rounded-2xl text-sm leading-relaxed",
                                                 message.role === 'user'
-                                                    ? "bg-primary-600 text-white rounded-tr-none shadow-sm"
-                                                    : "bg-gray-50 text-gray-800 rounded-tl-none border border-gray-100 whitespace-pre-line"
+                                                    ? "bg-primary-600 text-white rounded-tr-none shadow-sm whitespace-pre-line"
+                                                    : "bg-gray-50 text-gray-800 rounded-tl-none border border-gray-100"
                                             )}>
-                                                {message.content}
+                                                {message.role === 'user' ? message.content : renderFormattedMessage(message.content)}
                                                 <div className={clsx(
                                                     "text-[9px] mt-1 text-right",
                                                     message.role === 'user' ? "text-primary-200" : "text-gray-400"

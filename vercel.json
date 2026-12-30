@@ -1,8 +1,51 @@
 {
-  "rewrites": [
+  "headers": [
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
     }
+  ],
+  "rewrites": [
+    { "source": "/help", "destination": "/help.html" },
+    { "source": "/guide/how-to-read-a-lab-report", "destination": "/guide/how-to-read-a-lab-report.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
+    { "source": "/hipaa", "destination": "/hipaa.html" },
+    { "source": "/login", "destination": "/_app.html" },
+    { "source": "/register", "destination": "/_app.html" },
+    { "source": "/forgot-password", "destination": "/_app.html" },
+    { "source": "/reset-password", "destination": "/_app.html" },
+    { "source": "/verify-email", "destination": "/_app.html" },
+    { "source": "/patient", "destination": "/_app.html" },
+    { "source": "/patient/:path*", "destination": "/_app.html" },
+    { "source": "/doctor", "destination": "/_app.html" },
+    { "source": "/doctor/:path*", "destination": "/_app.html" },
+    { "source": "/admin", "destination": "/_app.html" },
+    { "source": "/admin/:path*", "destination": "/_app.html" }
   ]
 }

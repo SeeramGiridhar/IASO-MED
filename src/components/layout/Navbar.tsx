@@ -39,6 +39,7 @@ export default function Navbar() {
                                 <>
                                     <Link to="/patient/dashboard" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Dashboard</Link>
                                     <Link to="/patient/reports" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Reports</Link>
+                                    <Link to="/patient/trends" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Trends</Link>
                                     <Link to="/patient/doctors" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Find Doctors</Link>
                                     <Link to="/patient/messages" className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-primary-600 rounded-lg hover:bg-primary-50 transition-all">Messages</Link>
                                 </>
@@ -68,8 +69,12 @@ export default function Navbar() {
                                         <p className="text-xs font-bold text-gray-900 group-hover:text-primary-600 transition-colors uppercase tracking-tight">{user?.name}</p>
                                         <p className="text-[10px] text-gray-500 font-medium capitalize">{user?.role}</p>
                                     </div>
-                                    <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-primary-600 group-hover:bg-primary-50 transition-all">
-                                        <UserIcon className="w-5 h-5" />
+                                    <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-primary-600 group-hover:bg-primary-50 transition-all overflow-hidden">
+                                        {user?.avatarUrl ? (
+                                            <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
+                                        ) : (
+                                            <UserIcon className="w-5 h-5" />
+                                        )}
                                     </div>
                                 </Link>
                                 <button
@@ -84,7 +89,12 @@ export default function Navbar() {
                     </div>
 
                     {/* Mobile Toggle */}
-                    <button onClick={() => setMobileOpen(!mobileOpen)} className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition">
+                    <button
+                        onClick={() => setMobileOpen(!mobileOpen)}
+                        aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                        aria-expanded={mobileOpen}
+                        className="md:hidden p-2 rounded-lg text-gray-600 hover:bg-gray-100 transition"
+                    >
                         {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </button>
                 </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Plus, Database, FileText, Calendar, ChevronRight, AlertCircle } from 'lucide-react';
+import { Search, Plus, Database, FileText, Calendar, ChevronRight, AlertCircle, TrendingUp } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -74,13 +74,22 @@ export default function ReportList() {
                     <h1 className="text-2xl lg:text-3xl font-bold text-gray-900">My Medical Reports</h1>
                     <p className="text-gray-500 mt-1">Stored securely and analyzed with AI</p>
                 </div>
-                <Link
-                    to="/patient/upload"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white font-semibold rounded-xl hover:bg-primary-700 shadow-lg shadow-primary-500/20 transition-all"
-                >
-                    <Plus className="w-5 h-5" />
-                    Upload New
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                        to="/patient/trends"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-white border border-gray-200 text-gray-800 font-semibold rounded-xl hover:border-primary-300 hover:text-primary-700 transition-all"
+                    >
+                        <TrendingUp className="w-5 h-5 text-primary-600" />
+                        Health Trends
+                    </Link>
+                    <Link
+                        to="/patient/upload"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white font-semibold rounded-xl hover:bg-primary-700 shadow-lg shadow-primary-500/20 transition-all"
+                    >
+                        <Plus className="w-5 h-5" />
+                        Upload New
+                    </Link>
+                </div>
             </div>
 
             {error && (
@@ -97,7 +106,7 @@ export default function ReportList() {
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search reports by name or category... (debounced 300ms)"
+                        placeholder="Search reports by name or category..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="w-full pl-11 pr-4 py-3 border-2 border-gray-100 rounded-xl focus:border-primary-500 focus:outline-none transition-colors"

@@ -1,73 +1,38 @@
-# React + TypeScript + Vite
+# IASO Med
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+AI-powered medical report analysis and patient–doctor healthcare management platform built with React, TypeScript, Tailwind CSS, Supabase, and Vercel Serverless Functions.
 
-Currently, two official plugins are available:
+## Supported Deployment Host
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **Primary / Supported Host:** **Vercel** (required for the serverless endpoints `/api/analyze` and `/api/chat` in `api/`).
+- Static-only hosts (such as GitHub Pages) do not execute `api/` serverless functions and are not supported for live AI report analysis or AI chat.
 
-## React Compiler
+## Environment Variables
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Configure these in `.env.local` for local development (with `vercel dev`) and in **Vercel Project Settings → Environment Variables**:
 
-## Expanding the ESLint configuration
+| Variable | Scope | Description |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Client (`VITE_`) | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Client (`VITE_`) | Supabase anon/publishable key |
+| `GEMINI_API_KEY` | **Server-side only** | Google Gemini API key read by `api/analyze.js` and `api/chat.js` (never prefix with `VITE_`) |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Database Migration Order
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Apply the SQL scripts in your Supabase project in this exact order:
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+1. `supabase_schema.sql` — core tables (`profiles`, `patients`, `doctors`, `reports`, `appointments`), storage bucket, and base RLS
+2. `migration_v2.sql` — multi-file report columns, doctor discovery policies, and performance indexes
+3. `migration_v3.sql` — `admin` role, `is_admin()`, doctor credential verification workflow, and `conversations` / `messages` tables
+4. `migration_v4.sql` — column-level + trigger protection blocking `profiles.role` escalation, restricting `messages` updates to `is_read`, and hardening `SECURITY DEFINER` function `search_path`
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Local Development & Release Checks
+
+```bash
+npm ci
+npm run lint
+npm run build
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+For full end-to-end, security, accessibility, performance, and staging workflow tests (signup, doctor verification, report upload, and messaging), see `qa-suite/README.md`.
