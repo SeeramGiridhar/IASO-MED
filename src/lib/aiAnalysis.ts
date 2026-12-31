@@ -2,6 +2,7 @@
  * IASO Med - AI Medical Report Analysis Service
  * Uses Google Gemini via the secure server-side endpoint (/api/analyze).
  */
+import { supabase } from './supabase';
 import type { PreferredLanguage } from './utils';
 
 export interface ReportMarker {
@@ -31,9 +32,15 @@ export async function analyzeMedicalReport(
     const base64Data = base64Image.split(',')[1];
     const mimeType = file.type || 'image/jpeg';
 
+    const { data: { session } } = await supabase.auth.getSession();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+    }
+
     const apiRes = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ base64Data, mimeType, preferredLanguage })
     });
 

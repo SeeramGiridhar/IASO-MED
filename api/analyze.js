@@ -4,10 +4,35 @@ export default async function handler(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY;
 
     if (!apiKey) {
         return res.status(500).json({ error: 'Server-side GEMINI_API_KEY is not configured.' });
+    }
+
+    // Verify Supabase JWT Bearer token before invoking Gemini
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+    if (!token) {
+        return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    }
+    if (!supabaseUrl || !supabaseKey) {
+        return res.status(500).json({ error: 'Server-side Supabase configuration is missing.' });
+    }
+    try {
+        const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+            headers: {
+                apikey: supabaseKey,
+                Authorization: `Bearer ${token}`,
+            },
+        });
+        if (!userRes.ok) {
+            return res.status(401).json({ error: 'Invalid or expired session token.' });
+        }
+    } catch {
+        return res.status(401).json({ error: 'Unable to verify user session.' });
     }
 
     try {

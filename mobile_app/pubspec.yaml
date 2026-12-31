@@ -1,0 +1,32 @@
+name: iaso_med_mobile
+description: IASO Med Android companion app with AI report analysis, health chat, doctor booking, and in-app updates.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.8.4
+  http: ^1.2.2
+  crypto: ^3.0.6
+  flutter_secure_storage: ^9.2.2
+  package_info_plus: ^8.1.2
+  path_provider: ^2.1.5
+  open_filex: ^4.5.0
+  flutter_local_notifications: ^18.0.1
+  image_picker: ^1.1.2
+  file_picker: ^8.1.4
+  local_auth: ^2.3.0
+  firebase_core: ^3.8.1
+  firebase_messaging: ^15.1.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
