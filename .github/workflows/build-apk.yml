@@ -122,12 +122,28 @@ jobs:
           grv = Path("android/app/build.gradle")
           if kts.exists():
               s = kts.read_text()
+              if "isCoreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        isCoreLibraryDesugaringEnabled = true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in s:
+                  s = s + "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               cfg = """    signingConfigs {\n        create("release") {\n            storeFile = file("release.keystore")\n            storePassword = "android"\n            keyAlias = "androiddebugkey"\n            keyPassword = "android"\n        }\n    }\n    buildTypes {"""
               s = s.replace("    buildTypes {", cfg, 1)
               s = s.replace("signingConfigs.getByName(\"debug\")", "signingConfigs.getByName(\"release\")")
               kts.write_text(s)
           elif grv.exists():
               s = grv.read_text()
+              if "coreLibraryDesugaringEnabled" not in s:
+                  s = s.replace(
+                      "compileOptions {",
+                      "compileOptions {\n        coreLibraryDesugaringEnabled true",
+                      1,
+                  )
+              if "desugar_jdk_libs" not in s:
+                  s = s + "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
               cfg = """    signingConfigs {\n        release {\n            storeFile file("release.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\n    buildTypes {"""
               s = s.replace("    buildTypes {", cfg, 1)
               s = s.replace("signingConfigs.debug", "signingConfigs.release")
