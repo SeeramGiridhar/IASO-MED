@@ -1,0 +1,11 @@
+/.gradle
+/captures/
+/local.properties
+GeneratedPluginRegistrant.java
+.cxx/
+
+# Secrets & signing files — NEVER commit to Git!
+key.properties
+**/*.keystore
+**/*.jks
+**/google-services.json

@@ -32,3 +32,9 @@ dist-ssr
 .env*
 sample_blood_report.png
 
+# Android & signing secrets (never commit!)
+*.keystore
+*.jks
+keystore-base64.txt
+key.properties
+**/google-services.json
