@@ -1,11 +1,25 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Heart, AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatAuthError } from '../../lib/utils';
+import { useAuth } from '../../context/AuthContext';
 
 export default function LoginPage() {
     const navigate = useNavigate();
+
+    const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+
+    useEffect(() => {
+        if (authLoading || !isAuthenticated || !user) return;
+        const destination =
+            user.role === 'admin'
+                ? '/admin/verifications'
+                : user.role === 'doctor'
+                    ? '/doctor/dashboard'
+                    : '/patient/dashboard';
+        navigate(destination, { replace: true });
+    }, [authLoading, isAuthenticated, user, navigate]);
     const [searchParams] = useSearchParams();
     const initialRole = searchParams.get('role') === 'doctor' ? 'doctor' : 'patient';
     const [userType, setUserType] = useState<'patient' | 'doctor'>(initialRole);
