@@ -140,7 +140,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             });
 
         // Listen for auth changes synchronously (no awaited DB calls inside callback)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return;
             syncSession(session?.user ?? null);
         });
 
