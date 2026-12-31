@@ -27,7 +27,7 @@ export default defineConfig({
             if (id.includes('react-router-dom') || id.includes('react-router')) {
               return 'vendor-router';
             }
-            if (id.includes('react') || id.includes('react-dom')) {
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
               return 'vendor-react';
             }
           }
