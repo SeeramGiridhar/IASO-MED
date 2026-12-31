@@ -21,7 +21,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.29.3'
+          flutter-version: '3.50.3'
           channel: 'stable'
 
       - name: Generate Android project (locked com.iasomed.mobile + HTTPS only + permissions)
@@ -29,6 +29,7 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             flutter create --platforms=android --org com.iasomed --project-name mobile .
+            rm -f test/widget_test.dart
           fi
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
@@ -165,7 +166,11 @@ jobs:
 
       - name: Generate release notes
         run: |
-          TAG="${GITHUB_REF_NAME:-v1.0.${{ github.run_number }}}"
+          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
           {
             echo "### IASO Med $TAG"
             echo "Built: $(TZ=Asia/Kolkata date '+%d %b %Y, %I:%M %p IST')"
