@@ -27,8 +27,8 @@ android {
     defaultConfig {
         // Locked forever so all future APK releases upgrade cleanly in-place.
         applicationId = "com.iasomed.mobile"
-        // Minimum API 23 required for firebase_core and local_auth.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        // Minimum API 24 required by image_picker, local_auth, url_launcher & lifecycle plugins.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
