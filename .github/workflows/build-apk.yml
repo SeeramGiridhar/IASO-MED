@@ -142,11 +142,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          CLEAN_SB_URL="$(printf '%s' "$SUPABASE_URL" | tr -d '\r\n ')"
+          CLEAN_SB_KEY="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '\r\n ')"
           flutter build apk --release \
             --build-number=${{ github.run_number }} \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-            --dart-define=API_BASE_URL="https://iaso-med.vercel.app"
+            --dart-define="SUPABASE_URL=$CLEAN_SB_URL" \
+            --dart-define="SUPABASE_ANON_KEY=$CLEAN_SB_KEY" \
+            --dart-define="API_BASE_URL=https://iaso-med.vercel.app"
           EXPECTED=$(keytool -list -v -keystore android/app/release.keystore -storepass android | grep -i "SHA256:" | head -n1 | awk "{print \$2}")
           ACTUAL=$(keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -i "SHA256:" | head -n1 | awk "{print \$2}")
           echo "Expected cert SHA256: $EXPECTED"
