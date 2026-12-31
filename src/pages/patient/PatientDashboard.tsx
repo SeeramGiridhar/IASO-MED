@@ -55,60 +55,53 @@ export default function PatientDashboard() {
     const [error, setError] = useState<string | null>(null);
 
     const fetchDashboardData = useCallback(async () => {
-        if (!user) return;
+        if (!user?.id) return;
         setIsLoading(true);
         setError(null);
         try {
-            // Fetch total reports count
-            const { count: reportsCount, error: reportsCountErr } = await supabase
-                .from('reports')
-                .select('*', { count: 'exact', head: true })
-                .eq('patient_id', user.id);
-
-            if (reportsCountErr) throw reportsCountErr;
-
-            // Fetch pending reviews count
-            const { count: pendingCount, error: pendingCountErr } = await supabase
-                .from('reports')
-                .select('*', { count: 'exact', head: true })
-                .eq('patient_id', user.id)
-                .eq('status', 'pending');
-
-            if (pendingCountErr) throw pendingCountErr;
-
-            // Fetch upcoming appointments count
             const nowIso = new Date().toISOString();
-            const { count: upcomingCount, error: upcomingCountErr } = await supabase
-                .from('appointments')
-                .select('*', { count: 'exact', head: true })
-                .eq('patient_id', user.id)
-                .gte('appointment_date', nowIso);
-
-            if (upcomingCountErr) throw upcomingCountErr;
-
-            // Fetch completed consultations count
-            const { count: completedCount, error: completedCountErr } = await supabase
-                .from('appointments')
-                .select('*', { count: 'exact', head: true })
-                .eq('patient_id', user.id)
-                .eq('status', 'completed');
-
-            if (completedCountErr) throw completedCountErr;
-
-            // Fetch recent reports list
-            const { data: reportsData, error: reportsErr } = await supabase
-                .from('reports')
-                .select('id, title, category, report_type, report_date, status')
-                .eq('patient_id', user.id)
-                .order('report_date', { ascending: false })
-                .limit(3);
-
-            if (reportsErr) throw reportsErr;
-
-            // Fetch upcoming appointments list
-            const { data: apptData, error: apptErr } = await supabase
-                .from('appointments')
-                .select(`
+            const [
+                { count: reportsCount, error: reportsCountErr },
+                { count: pendingCount, error: pendingCountErr },
+                { count: upcomingCount, error: upcomingCountErr },
+                { count: completedCount, error: completedCountErr },
+                { data: reportsData, error: reportsErr },
+                { data: apptData, error: apptErr },
+            ] = await Promise.all([
+                // Fetch total reports count
+                supabase
+                    .from('reports')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('patient_id', user.id),
+                // Fetch pending reviews count
+                supabase
+                    .from('reports')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('patient_id', user.id)
+                    .eq('status', 'pending'),
+                // Fetch upcoming appointments count
+                supabase
+                    .from('appointments')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('patient_id', user.id)
+                    .gte('appointment_date', nowIso),
+                // Fetch completed consultations count
+                supabase
+                    .from('appointments')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('patient_id', user.id)
+                    .eq('status', 'completed'),
+                // Fetch recent reports list
+                supabase
+                    .from('reports')
+                    .select('id, title, category, report_type, report_date, status')
+                    .eq('patient_id', user.id)
+                    .order('report_date', { ascending: false })
+                    .limit(3),
+                // Fetch upcoming appointments list
+                supabase
+                    .from('appointments')
+                    .select(`
                     id,
                     appointment_date,
                     reason,
@@ -118,11 +111,17 @@ export default function PatientDashboard() {
                         avatar_url
                     )
                 `)
-                .eq('patient_id', user.id)
-                .gte('appointment_date', nowIso)
-                .order('appointment_date', { ascending: true })
-                .limit(3);
+                    .eq('patient_id', user.id)
+                    .gte('appointment_date', nowIso)
+                    .order('appointment_date', { ascending: true })
+                    .limit(3),
+            ]);
 
+            if (reportsCountErr) throw reportsCountErr;
+            if (pendingCountErr) throw pendingCountErr;
+            if (upcomingCountErr) throw upcomingCountErr;
+            if (completedCountErr) throw completedCountErr;
+            if (reportsErr) throw reportsErr;
             if (apptErr) throw apptErr;
 
             const formattedAppts: UpcomingAppointment[] = (apptData || []).map((appt) => {
@@ -154,7 +153,7 @@ export default function PatientDashboard() {
         } finally {
             setIsLoading(false);
         }
-    }, [user]);
+    }, [user?.id]);
 
     useEffect(() => {
         fetchDashboardData();
