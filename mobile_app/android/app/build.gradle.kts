@@ -45,6 +45,12 @@ android {
         }
     }
 
+    lint {
+        // Avoid third-party plugin lintVital crashes; our own code is checked by `flutter analyze` + `flutter test`.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // CI verifies release.keystore exists and checks the resulting APK SHA-256 cert.
