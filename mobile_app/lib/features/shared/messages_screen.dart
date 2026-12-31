@@ -159,15 +159,12 @@ class _ConversationChatScreenState extends State<ConversationChatScreen> {
 
     try {
       final client = Supabase.instance.client;
+      // DB trigger `trg_update_conversation_on_message` updates conversation preview & timestamp server-side.
       await client.from('messages').insert({
         'conversation_id': widget.conversationId,
         'sender_id': widget.currentUserId,
         'content': content,
       });
-      await client.from('conversations').update({
-        'last_message_preview': content,
-        'last_message_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', widget.conversationId);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -9,6 +9,9 @@ import 'config.dart';
 
 enum UploadStatus { queued, uploading, paused, analyzing, completed, failed }
 
+/// Vercel serverless JSON body limit is 4.5 MB; base64 adds ~33% overhead.
+const int kMaxAnalyzeFileBytes = 3 * 1024 * 1024; // 3.0 MB raw file limit
+
 class UploadTaskItem {
   final String id;
   final String filePath;
@@ -71,7 +74,7 @@ class UploadTaskItem {
       case UploadStatus.uploading:
         return '$formattedProgress • $formattedSpeed';
       case UploadStatus.paused:
-        return 'Paused at $percent%';
+        return 'Paused at $percent% (Resume restarts from 0%)';
       case UploadStatus.analyzing:
         return 'Analyzing with IASO AI…';
       case UploadStatus.completed:
@@ -201,7 +204,8 @@ class ReportUploadQueue extends ChangeNotifier {
       request.headers['Authorization'] = 'Bearer $token';
       request.headers['apikey'] = AppConfig.supabaseAnonKey;
       request.headers['Content-Type'] = task.mimeType;
-      request.headers['x-upsert'] = 'true';
+      // `medical-reports` bucket has INSERT/SELECT/DELETE RLS only (no UPDATE policy).
+      request.headers['x-upsert'] = 'false';
       request.contentLength = bytes.length;
 
       final sw = Stopwatch()..start();
@@ -239,6 +243,14 @@ class ReportUploadQueue extends ChangeNotifier {
       }
 
       if (_pausedIds.contains(task.id)) return;
+
+      // Guard against Vercel's 4.5 MB serverless JSON body limit (base64 expands by ~33%).
+      if (bytes.length > kMaxAnalyzeFileBytes) {
+        final mb = (bytes.length / (1024 * 1024)).toStringAsFixed(1);
+        throw Exception(
+          'File uploaded to Storage, but $mb MB exceeds the 3.0 MB AI analysis limit. Please upload a smaller PDF or photo.',
+        );
+      }
 
       // Run AI analysis via authenticated Vercel API
       task.status = UploadStatus.analyzing;

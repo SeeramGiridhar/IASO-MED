@@ -8,19 +8,52 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 /// Gracefully skips initialization if `google-services.json` is not yet configured.
 class PushService {
   static final _localNotifications = FlutterLocalNotificationsPlugin();
+  static bool _notificationsReady = false;
   static bool _initialized = false;
+
+  static Future<void> _ensureLocalNotificationsReady() async {
+    if (_notificationsReady || kIsWeb || !Platform.isAndroid) return;
+    const settings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+    );
+    await _localNotifications.initialize(settings);
+
+    final androidImpl = _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl != null) {
+      await androidImpl.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'iaso_med_alerts',
+          'Health & Visit Alerts',
+          description: 'Appointment updates, messages, and report alerts',
+          importance: Importance.high,
+        ),
+      );
+      await androidImpl.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'iaso_med_updates',
+          'App Updates',
+          description: 'Live APK download progress and speed for IASO Med updates',
+          importance: Importance.low,
+        ),
+      );
+    }
+    _notificationsReady = true;
+  }
 
   static Future<void> init() async {
     if (_initialized || kIsWeb || !Platform.isAndroid) return;
     try {
       await Firebase.initializeApp();
+      await _ensureLocalNotificationsReady();
+
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
 
       // Show foreground FCM notifications in the Android notification bar
       FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
         final notif = message.notification;
-        if (notif == null) return;
+        if (notif == null || !_notificationsReady) return;
         const details = NotificationDetails(
           android: AndroidNotificationDetails(
             'iaso_med_alerts',

@@ -30,7 +30,7 @@ void main() {
     expect(item.statusLabel, '2.00 / 4.00 MB (50%) • 1.0 MB/s');
   });
 
-  test('UploadTaskItem pause and resume labels reflect state', () {
+  test('UploadTaskItem pause and resume labels reflect restart behavior', () {
     final item = UploadTaskItem(
       id: 't2',
       filePath: '/tmp/scan.jpg',
@@ -42,6 +42,11 @@ void main() {
       uploadedBytes: 1000,
       status: UploadStatus.paused,
     );
-    expect(item.statusLabel, 'Paused at 50%');
+    expect(item.statusLabel, 'Paused at 50% (Resume restarts from 0%)');
+  });
+
+  test('kMaxAnalyzeFileBytes stays safely under Vercel 4.5 MB base64 JSON limit', () {
+    const vercelBodyLimitBytes = 4.5 * 1024 * 1024;
+    expect(kMaxAnalyzeFileBytes * 4 / 3, lessThan(vercelBodyLimitBytes));
   });
 }
