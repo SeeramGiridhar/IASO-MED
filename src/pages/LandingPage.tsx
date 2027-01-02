@@ -336,56 +336,50 @@ export default function LandingPage() {
                             </Link>
                         </div>
 
-                        {/* Doctor Practice Portal Preview Card */}
+                        {/* Doctor Practice Portal Feature Summary (no fake names/stats) */}
                         <div className="relative">
-                            <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-white/15 space-y-4 shadow-2xl">
-                                {/* Doctor header */}
-                                <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-xl bg-primary-500/30 border border-primary-400/40 flex items-center justify-center text-primary-200">
-                                            <Stethoscope className="w-5 h-5" />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-white flex items-center gap-1.5">
-                                                Dr. Sarah Jenkins, MD
-                                                <span className="text-[10px] bg-primary-500/30 text-primary-300 px-2 py-0.5 rounded-full font-medium">Verified</span>
-                                            </p>
-                                            <p className="text-xs text-gray-400">Cardiology &bull; Active Clinic</p>
-                                        </div>
+                            <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-white/15 space-y-5 shadow-2xl">
+                                <div className="flex items-center gap-3 pb-4 border-b border-white/10">
+                                    <div className="w-10 h-10 rounded-xl bg-primary-500/30 border border-primary-400/40 flex items-center justify-center text-primary-200">
+                                        <Stethoscope className="w-5 h-5" />
                                     </div>
-                                    <span className="text-xs text-green-400 font-semibold bg-green-500/10 px-2.5 py-1 rounded-full border border-green-500/20">
-                                        Available Today
-                                    </span>
-                                </div>
-
-                                {/* Practice Quick Stats */}
-                                <div className="grid grid-cols-3 gap-2 text-center">
-                                    <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
-                                        <p className="text-lg font-extrabold text-white">18</p>
-                                        <p className="text-[10px] text-gray-400">Appointments</p>
-                                    </div>
-                                    <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
-                                        <p className="text-lg font-extrabold text-primary-300">4</p>
-                                        <p className="text-[10px] text-gray-400">AI Reports</p>
-                                    </div>
-                                    <div className="p-3 bg-white/5 rounded-2xl border border-white/5">
-                                        <p className="text-lg font-extrabold text-amber-300">4.9 &#9733;</p>
-                                        <p className="text-[10px] text-gray-400">Rating</p>
+                                    <div>
+                                        <p className="text-base font-bold text-white">Clinician Workspace</p>
+                                        <p className="text-xs text-gray-300">Built for faster, consent-gated reviews</p>
                                     </div>
                                 </div>
 
-                                {/* Upcoming Patient Queue Item */}
-                                <div className="p-3.5 bg-white/5 rounded-2xl border border-white/10 space-y-2">
-                                    <div className="flex justify-between items-center text-xs">
-                                        <span className="font-bold text-white flex items-center gap-1.5">
-                                            <UserCheck className="w-3.5 h-3.5 text-primary-400" />
-                                            Arjun K. (Patient)
-                                        </span>
-                                        <span className="text-primary-300 font-medium">Slot: 10:30 AM</span>
-                                    </div>
-                                    <div className="text-[11px] text-gray-300 bg-white/5 p-2 rounded-xl border border-white/5">
-                                        <span className="text-primary-300 font-semibold">Shared Lab:</span> Fasting Blood Sugar &amp; Lipid Panel (Pre-consultation AI summary verified)
-                                    </div>
+                                <div className="space-y-3">
+                                    {[
+                                        {
+                                            icon: UserCheck,
+                                            title: 'Verified Doctor Profiles',
+                                            desc: 'Admin-reviewed credentials before appearing in patient search.',
+                                        },
+                                        {
+                                            icon: FileText,
+                                            title: 'Consent-Gated Report Access',
+                                            desc: 'Review only the lab reports and AI summaries patients choose to share.',
+                                        },
+                                        {
+                                            icon: Calendar,
+                                            title: 'Simple Schedule & Queue',
+                                            desc: 'Manage available slots, bookings, and patient follow-ups in one place.',
+                                        },
+                                    ].map((item) => (
+                                        <div
+                                            key={item.title}
+                                            className="flex items-start gap-3 p-3.5 bg-white/5 rounded-2xl border border-white/10"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-primary-500/20 text-primary-300 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                                <item.icon className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-semibold text-white">{item.title}</p>
+                                                <p className="text-xs text-gray-300 leading-relaxed mt-0.5">{item.desc}</p>
+                                            </div>
+                                        </div>
+                                    ))}
                                 </div>
 
                                 <div className="pt-1">
