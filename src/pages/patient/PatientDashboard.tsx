@@ -61,44 +61,26 @@ export default function PatientDashboard() {
         try {
             const nowIso = new Date().toISOString();
             const [
-                { count: reportsCount, error: reportsCountErr },
+                { data: reportsData, count: reportsCount, error: reportsErr },
                 { count: pendingCount, error: pendingCountErr },
-                { count: upcomingCount, error: upcomingCountErr },
+                { data: apptData, count: upcomingCount, error: apptErr },
                 { count: completedCount, error: completedCountErr },
-                { data: reportsData, error: reportsErr },
-                { data: apptData, error: apptErr },
             ] = await Promise.all([
-                // Fetch total reports count
+                // Combine recent reports list + total count in a single GET (avoids extra HEAD request)
                 supabase
                     .from('reports')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('patient_id', user.id),
-                // Fetch pending reviews count
-                supabase
-                    .from('reports')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('patient_id', user.id)
-                    .eq('status', 'pending'),
-                // Fetch upcoming appointments count
-                supabase
-                    .from('appointments')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('patient_id', user.id)
-                    .gte('appointment_date', nowIso),
-                // Fetch completed consultations count
-                supabase
-                    .from('appointments')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('patient_id', user.id)
-                    .eq('status', 'completed'),
-                // Fetch recent reports list
-                supabase
-                    .from('reports')
-                    .select('id, title, category, report_type, report_date, status')
+                    .select('id, title, category, report_type, report_date, status', { count: 'exact' })
                     .eq('patient_id', user.id)
                     .order('report_date', { ascending: false })
                     .limit(3),
-                // Fetch upcoming appointments list
+                // Fetch pending reviews count via lightweight GET (avoids aborted HEAD counts)
+                supabase
+                    .from('reports')
+                    .select('id', { count: 'exact' })
+                    .eq('patient_id', user.id)
+                    .eq('status', 'pending')
+                    .limit(1),
+                // Combine upcoming appointments list + upcoming count in a single GET
                 supabase
                     .from('appointments')
                     .select(`
@@ -110,19 +92,24 @@ export default function PatientDashboard() {
                         full_name,
                         avatar_url
                     )
-                `)
+                `, { count: 'exact' })
                     .eq('patient_id', user.id)
                     .gte('appointment_date', nowIso)
                     .order('appointment_date', { ascending: true })
                     .limit(3),
+                // Fetch completed consultations count via lightweight GET
+                supabase
+                    .from('appointments')
+                    .select('id', { count: 'exact' })
+                    .eq('patient_id', user.id)
+                    .eq('status', 'completed')
+                    .limit(1),
             ]);
 
-            if (reportsCountErr) throw reportsCountErr;
-            if (pendingCountErr) throw pendingCountErr;
-            if (upcomingCountErr) throw upcomingCountErr;
-            if (completedCountErr) throw completedCountErr;
             if (reportsErr) throw reportsErr;
+            if (pendingCountErr) throw pendingCountErr;
             if (apptErr) throw apptErr;
+            if (completedCountErr) throw completedCountErr;
 
             const formattedAppts: UpcomingAppointment[] = (apptData || []).map((appt) => {
                 const doctorProfile = Array.isArray(appt.doctor) ? appt.doctor[0] : appt.doctor;

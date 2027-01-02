@@ -21,6 +21,10 @@ export interface AnalysisResult {
     severity: 'normal' | 'warning' | 'critical';
 }
 
+// Vercel serverless JSON body limit is 4.5 MB; base64 adds ~33% overhead.
+export const MAX_ANALYZE_FILE_BYTES = 3 * 1024 * 1024;
+export const ANALYZE_TIMEOUT_MS = 45000;
+
 /**
  * Analyzes a medical report file via the server-side /api/analyze endpoint.
  */
@@ -28,9 +32,23 @@ export async function analyzeMedicalReport(
     file: File,
     preferredLanguage: PreferredLanguage = 'en',
 ): Promise<AnalysisResult> {
+    if (file.size > MAX_ANALYZE_FILE_BYTES) {
+        const mb = (file.size / (1024 * 1024)).toFixed(1);
+        throw new Error(`File size (${mb} MB) exceeds the 3.0 MB AI analysis limit. Please upload a smaller image or PDF.`);
+    }
+
     const base64Image = await fileToBase64(file);
     const base64Data = base64Image.split(',')[1];
-    const mimeType = file.type || 'image/jpeg';
+    const lowerName = file.name.toLowerCase();
+    const mimeType = file.type && file.type !== 'application/octet-stream'
+        ? file.type
+        : lowerName.endsWith('.pdf')
+            ? 'application/pdf'
+            : lowerName.endsWith('.png')
+                ? 'image/png'
+                : lowerName.endsWith('.webp')
+                    ? 'image/webp'
+                    : 'image/jpeg';
 
     const { data: { session } } = await supabase.auth.getSession();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -38,23 +56,36 @@ export async function analyzeMedicalReport(
         headers.Authorization = `Bearer ${session.access_token}`;
     }
 
-    const apiRes = await fetch('/api/analyze', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ base64Data, mimeType, preferredLanguage })
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
 
-    if (!apiRes.ok) {
-        const errPayload = await apiRes.json().catch(() => ({}));
-        throw new Error(errPayload.error || 'AI analysis service is unavailable on this host.');
+    try {
+        const apiRes = await fetch('/api/analyze', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ base64Data, mimeType, preferredLanguage }),
+            signal: controller.signal,
+        });
+
+        if (!apiRes.ok) {
+            const errPayload = await apiRes.json().catch(() => ({}));
+            throw new Error(errPayload.error || 'AI analysis service is unavailable on this host.');
+        }
+
+        const result = await apiRes.json();
+        if (!result?.summary) {
+            throw new Error('Invalid response received from AI analysis service.');
+        }
+
+        return result as AnalysisResult;
+    } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') {
+            throw new Error('AI analysis timed out. Please try again in a few seconds.');
+        }
+        throw err;
+    } finally {
+        clearTimeout(timer);
     }
-
-    const result = await apiRes.json();
-    if (!result?.summary) {
-        throw new Error('Invalid response received from AI analysis service.');
-    }
-
-    return result as AnalysisResult;
 }
 
 function fileToBase64(file: File): Promise<string> {

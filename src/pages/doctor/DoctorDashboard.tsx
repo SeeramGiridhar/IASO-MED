@@ -57,10 +57,17 @@ export default function DoctorDashboard() {
             const todayEnd = new Date();
             todayEnd.setHours(23, 59, 59, 999);
 
-            // Fetch today's appointments
-            const { data: apptData, error: apptErr } = await supabase
-                .from('appointments')
-                .select(`
+            // Run all 4 dashboard queries in parallel to eliminate sequential waterfall latency
+            const [
+                { data: apptData, error: apptErr },
+                { data: reportsData, error: reportsErr },
+                { count: patientCount, error: countErr },
+                { data: docRecord, error: docErr },
+            ] = await Promise.all([
+                // Fetch today's appointments
+                supabase
+                    .from('appointments')
+                    .select(`
                     id,
                     appointment_date,
                     reason,
@@ -70,17 +77,14 @@ export default function DoctorDashboard() {
                         avatar_url
                     )
                 `)
-                .eq('doctor_id', user.id)
-                .gte('appointment_date', todayStart.toISOString())
-                .lte('appointment_date', todayEnd.toISOString())
-                .order('appointment_date', { ascending: true });
-
-            if (apptErr) throw apptErr;
-
-            // Fetch pending reports assigned to this doctor
-            const { data: reportsData, error: reportsErr } = await supabase
-                .from('reports')
-                .select(`
+                    .eq('doctor_id', user.id)
+                    .gte('appointment_date', todayStart.toISOString())
+                    .lte('appointment_date', todayEnd.toISOString())
+                    .order('appointment_date', { ascending: true }),
+                // Fetch pending reports assigned to this doctor
+                supabase
+                    .from('reports')
+                    .select(`
                     id,
                     title,
                     status,
@@ -89,27 +93,26 @@ export default function DoctorDashboard() {
                         full_name
                     )
                 `)
-                .eq('doctor_id', user.id)
-                .eq('status', 'pending')
-                .limit(5);
+                    .eq('doctor_id', user.id)
+                    .eq('status', 'pending')
+                    .limit(5),
+                // Get total consultations count via lightweight GET (avoids extra HEAD abort)
+                supabase
+                    .from('appointments')
+                    .select('patient_id', { count: 'exact' })
+                    .eq('doctor_id', user.id)
+                    .limit(1),
+                // Get doctor profile info for actual rating & verification status
+                supabase
+                    .from('doctors')
+                    .select('rating, is_verified, review_status')
+                    .eq('id', user.id)
+                    .maybeSingle(),
+            ]);
 
+            if (apptErr) throw apptErr;
             if (reportsErr) throw reportsErr;
-
-            // Get total unique patients
-            const { count: patientCount, error: countErr } = await supabase
-                .from('appointments')
-                .select('patient_id', { count: 'exact', head: true })
-                .eq('doctor_id', user.id);
-
             if (countErr) throw countErr;
-
-            // Get doctor profile info for actual rating & verification status
-            const { data: docRecord, error: docErr } = await supabase
-                .from('doctors')
-                .select('rating, is_verified, review_status')
-                .eq('id', user.id)
-                .maybeSingle();
-
             if (docErr) throw docErr;
 
             setVerificationStatus({

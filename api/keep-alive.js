@@ -1,6 +1,8 @@
 // Vercel Serverless Function: Daily Supabase Keep-Alive Ping
 // Called automatically by Vercel Cron (see vercel.json "crons")
 export default async function handler(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+
     if (req.method !== 'GET') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
@@ -13,12 +15,16 @@ export default async function handler(req, res) {
         }
     }
 
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+    const supabaseUrl = rawUrl ? rawUrl.replace(/\/+$/, '') : '';
     const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
         return res.status(500).json({ error: 'Missing Supabase environment variables.' });
     }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
 
     try {
         // Lightweight health check — keeps Supabase free-tier active without exposing user data
@@ -28,6 +34,7 @@ export default async function handler(req, res) {
                 apikey: supabaseKey,
                 Authorization: `Bearer ${supabaseKey}`,
             },
+            signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -43,10 +50,13 @@ export default async function handler(req, res) {
             checkedAt: new Date().toISOString(),
         });
     } catch (error) {
-        return res.status(500).json({
+        const isTimeout = error instanceof Error && error.name === 'AbortError';
+        return res.status(isTimeout ? 504 : 500).json({
             ok: false,
-            error: 'Supabase ping failed',
+            error: isTimeout ? 'Supabase ping timed out' : 'Supabase ping failed',
             message: error instanceof Error ? error.message : 'Unknown error',
         });
+    } finally {
+        clearTimeout(timer);
     }
 }

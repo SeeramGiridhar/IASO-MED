@@ -3,7 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Send, Bot, User, Loader2, Minus, Maximize2 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../lib/supabase';
 import { normalizePreferredLanguage } from '../../lib/utils';
+
+const CHAT_TIMEOUT_MS = 25000;
 
 interface Message {
     role: 'user' | 'assistant';
@@ -131,58 +134,86 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
         setIsLoading(true);
 
         try {
-            // Build recent conversation history for Gemini
+            // Build recent conversation history for Gemini (trimmed to keep request payload small)
             const conversationHistory = messages
-                .slice(-8)
+                .slice(-6)
                 .map(m => `${m.role === 'user' ? 'User' : 'Model'}: ${m.content}`)
                 .join('\n');
 
-            // 1. Try secure server-side endpoint first (/api/chat)
             const storedLang = typeof window !== 'undefined' ? window.localStorage.getItem('iaso_preferred_language') : null;
             const preferredLanguage = user?.preferredLanguage || normalizePreferredLanguage(storedLang);
-            let serverSuccess = false;
+
+            // Avoid an unnecessary 401 round-trip when browsing public pages while signed out
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) {
+                const helperReply = `${getDemoResponse(userMessage.content)}\n\nPlease sign in for live personalized AI answers.`;
+                setMessages(prev => [...prev, {
+                    role: 'assistant',
+                    content: helperReply,
+                    timestamp: new Date()
+                }]);
+                return;
+            }
+
+            // Call secure, authenticated server-side endpoint (/api/chat) with explicit timeout
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
             try {
                 const apiRes = await fetch('/api/chat', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
                     body: JSON.stringify({
                         message: userMessage.content,
                         history: conversationHistory,
                         preferredLanguage,
-                    })
+                    }),
+                    signal: controller.signal,
                 });
 
-                if (apiRes.ok) {
-                    const data = await apiRes.json();
-                    if (data.text) {
-                        const assistantMessage: Message = {
-                            role: 'assistant',
-                            content: cleanChatText(data.text),
-                            timestamp: new Date()
-                        };
-                        setMessages(prev => [...prev, assistantMessage]);
-                        serverSuccess = true;
-                    }
+                const data = await apiRes.json().catch(() => ({}));
+                if (apiRes.ok && data.text) {
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: cleanChatText(data.text),
+                        timestamp: new Date()
+                    }]);
+                    return;
                 }
-            } catch {
-                // Endpoint not available (e.g. static host), continue to client fallback
-            }
 
-            if (serverSuccess) {
-                setIsLoading(false);
-                return;
-            }
+                if (apiRes.status === 401) {
+                    setMessages(prev => [...prev, {
+                        role: 'assistant',
+                        content: `${getDemoResponse(userMessage.content)}\n\nYour session expired. Please sign in again for live AI answers.`,
+                        timestamp: new Date()
+                    }]);
+                    return;
+                }
 
-            // Fallback demo response when serverless /api/chat is unavailable (never use client API keys)
-            setTimeout(() => {
-                const mockResponse: Message = {
+                const serverErr = typeof data.error === 'string' && data.error.trim()
+                    ? data.error.trim()
+                    : 'IASO AI is temporarily busy. Please try again in a few seconds.';
+                setMessages(prev => [...prev, {
                     role: 'assistant',
-                    content: getDemoResponse(userMessage.content),
+                    content: `${serverErr}\n\nTip: ${getDemoResponse(userMessage.content)}`,
                     timestamp: new Date()
-                };
-                setMessages(prev => [...prev, mockResponse]);
-                setIsLoading(false);
-            }, 600);
+                }]);
+                return;
+            } catch (fetchErr: unknown) {
+                const isTimeout = fetchErr instanceof Error && fetchErr.name === 'AbortError';
+                setMessages(prev => [...prev, {
+                    role: 'assistant',
+                    content: isTimeout
+                        ? 'The AI response took too long and timed out. Please try again in a few seconds.'
+                        : 'Unable to reach the AI service right now. Please check your connection and try again.',
+                    timestamp: new Date()
+                }]);
+                return;
+            } finally {
+                clearTimeout(timer);
+            }
         } catch (error: unknown) {
             console.error('Chat error:', error);
 

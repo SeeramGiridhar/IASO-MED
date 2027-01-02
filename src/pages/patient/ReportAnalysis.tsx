@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Share2, Calendar, Brain, CheckCircle2, AlertTriangle, Printer, Loader2, FileText, Info, Paperclip, Clock, RefreshCw } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../context/AuthContext';
+import { ANALYZE_TIMEOUT_MS, MAX_ANALYZE_FILE_BYTES } from '../../lib/aiAnalysis';
 
 interface MarkerItem {
     name: string;
@@ -37,6 +39,7 @@ interface ReportDetail {
 
 export default function ReportAnalysis() {
     const { reportId } = useParams();
+    const { user } = useAuth();
     const [report, setReport] = useState<ReportDetail | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -145,6 +148,10 @@ export default function ReportAnalysis() {
             const fileRes = await fetch(fileUrl);
             if (!fileRes.ok) throw new Error('Failed to fetch stored report file.');
             const blob = await fileRes.blob();
+            if (blob.size > MAX_ANALYZE_FILE_BYTES) {
+                const mb = (blob.size / (1024 * 1024)).toFixed(1);
+                throw new Error(`File size (${mb} MB) exceeds the 3.0 MB AI analysis limit.`);
+            }
             const base64Data = await new Promise<string>((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onloadend = () => {
@@ -155,22 +162,62 @@ export default function ReportAnalysis() {
                 reader.readAsDataURL(blob);
             });
 
-            const aiRes = await fetch('/api/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    base64Data,
-                    mimeType: blob.type || 'image/jpeg',
-                }),
-            });
+            const cleanPath = filePath.split('?')[0].toLowerCase();
+            const inferredMime =
+                blob.type && blob.type !== 'application/octet-stream'
+                    ? blob.type
+                    : cleanPath.endsWith('.pdf')
+                        ? 'application/pdf'
+                        : cleanPath.endsWith('.png')
+                            ? 'image/png'
+                            : cleanPath.endsWith('.webp')
+                                ? 'image/webp'
+                                : 'image/jpeg';
+
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) {
+                throw new Error('Your session expired. Please sign in again to retry analysis.');
+            }
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+            let aiRes: Response;
+            try {
+                aiRes = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${session.access_token}`,
+                    },
+                    body: JSON.stringify({
+                        base64Data,
+                        mimeType: inferredMime,
+                        preferredLanguage: user?.preferredLanguage || 'en',
+                    }),
+                    signal: controller.signal,
+                });
+            } catch (fetchErr: unknown) {
+                if (fetchErr instanceof Error && fetchErr.name === 'AbortError') {
+                    throw new Error('AI analysis timed out. Please try again in a few seconds.');
+                }
+                throw fetchErr;
+            } finally {
+                clearTimeout(timer);
+            }
 
             if (!aiRes.ok) {
                 const errPayload = await aiRes.json().catch(() => ({}));
                 throw new Error(errPayload.error || 'AI analysis service returned an error.');
             }
 
-            const parsed: AIAnalysisPayload = await aiRes.json();
-            const nextStatus = parsed.severity || 'normal';
+            const parsed: AIAnalysisPayload = await aiRes.json().catch(() => ({}));
+            if (!parsed?.summary || !parsed.summary.trim()) {
+                throw new Error('AI returned an incomplete report summary. Please try again.');
+            }
+            const nextStatus =
+                parsed.severity === 'warning' || parsed.severity === 'critical' || parsed.severity === 'normal'
+                    ? parsed.severity
+                    : 'normal';
 
             const { data: savedReport, error: updateError } = await supabase
                 .from('reports')
