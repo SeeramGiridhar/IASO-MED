@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config.dart';
 import 'core/push_service.dart';
@@ -36,21 +37,110 @@ class IasoMedApp extends StatelessWidget {
 
   const IasoMedApp({super.key, this.authEnabled = false});
 
+  // Option A: Calm Clinical Teal theme (shared across light & dark modes)
+  static const _brandTeal = Color(0xFF0D9488);
+  static const _brandSky = Color(0xFF0EA5E9);
+
+  ThemeData _buildTheme(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final baseScheme = ColorScheme.fromSeed(
+      seedColor: _brandTeal,
+      brightness: brightness,
+    );
+    final colorScheme = baseScheme.copyWith(
+      primary: isDark ? const Color(0xFF2DD4BF) : _brandTeal,
+      secondary: isDark ? const Color(0xFF38BDF8) : _brandSky,
+      surface: isDark ? const Color(0xFF0B1416) : const Color(0xFFF4FAFA),
+      surfaceContainerLow: isDark ? const Color(0xFF111F22) : Colors.white,
+      surfaceContainer: isDark ? const Color(0xFF142529) : const Color(0xFFEAF5F4),
+      outlineVariant: isDark ? const Color(0xFF1E3538) : const Color(0xFFD5E9E7),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: colorScheme,
+      scaffoldBackgroundColor: colorScheme.surface,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colorScheme.surface,
+        foregroundColor: colorScheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: colorScheme.surfaceContainerLow,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colorScheme.outlineVariant, width: 1),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        backgroundColor: colorScheme.surfaceContainerLow,
+        elevation: 0,
+        indicatorColor: colorScheme.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 24,
+            color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+          );
+        }),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colorScheme.surfaceContainerLow,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'IASO Med',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF0EA5E9),
-        brightness: Brightness.light,
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF0EA5E9),
-        brightness: Brightness.dark,
-      ),
+      theme: _buildTheme(Brightness.light),
+      darkTheme: _buildTheme(Brightness.dark),
       home: authEnabled ? const AuthGate() : const AppShell(),
     );
   }
@@ -149,9 +239,10 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
-/// Separate bottom navigation tab for every core feature:
-/// Patient: Home | Reports | AI Chat | Doctors | Updates
-/// Doctor:  Home | Shared Reports | AI Chat | Schedule | Updates
+/// Clean 4-tab bottom navigation shell for core workflows:
+/// Patient: Home | Reports | AI Chat | Doctors
+/// Doctor:  Home | Review  | AI Chat | Schedule
+/// App Updates lives inside Profile & Security (with badge dot when available).
 class AppShell extends StatefulWidget {
   final String? userId;
   final String userName;
@@ -181,14 +272,49 @@ class _AppShellState extends State<AppShell> {
   AppReleaseInfo? _availableUpdate;
 
   @override
+  void initState() {
+    super.initState();
+    _checkForUpdatesSilently();
+  }
+
+  Future<void> _checkForUpdatesSilently() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final releases = await AppUpdater().fetchReleases(limit: 5);
+      if (releases.isEmpty) return;
+      final latest = releases.first;
+      if (compareVersions(latest.tagName, info.version) > 0 && mounted) {
+        setState(() => _availableUpdate = latest);
+      }
+    } catch (_) {
+      // Silent background check; ignore offline/platform errors.
+    }
+  }
+
+  void _openUpdatesPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('App Updates')),
+          body: UpdatesTab(
+            onUpdateFound: (update) {
+              if (mounted) setState(() => _availableUpdate = update);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final isDoctor = widget.userRole == 'doctor';
     final titles = [
       'IASO Med',
       isDoctor ? 'Shared Reports' : 'Reports',
       'AI Health Chat',
       isDoctor ? 'Schedule & Visits' : 'Doctors & Visits',
-      'App Updates',
     ];
 
     final pages = [
@@ -214,48 +340,77 @@ class _AppShellState extends State<AppShell> {
         userId: widget.userId,
         userRole: widget.userRole,
       ),
-      UpdatesTab(
-        onUpdateFound: (update) {
-          if (mounted) setState(() => _availableUpdate = update);
-        },
-      ),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(titles[_selectedIndex]),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(titles[_selectedIndex]),
+            if (_selectedIndex == 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Text(
+                  isDoctor ? 'Doctor' : 'Patient',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Profile & Security',
-            icon: const Icon(Icons.person_outline_rounded),
+            icon: Badge(
+              isLabelVisible: _availableUpdate != null,
+              smallSize: 8,
+              backgroundColor: theme.colorScheme.error,
+              child: const Icon(Icons.person_outline_rounded),
+            ),
             onPressed: () {
               showModalBottomSheet<void>(
                 context: context,
+                showDragHandle: true,
                 builder: (_) => ProfileSheet(
                   name: widget.userName,
                   email: widget.userEmail,
                   role: widget.userRole,
                   patternEnabled: widget.patternEnabled,
                   onLockNow: widget.onLockNow,
-                  onOpenUpdates: () => setState(() => _selectedIndex = 4),
+                  onOpenUpdates: _openUpdatesPage,
                   onSignOut: widget.onSignOut,
                 ),
               );
             },
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
-          if (_availableUpdate != null && _selectedIndex != 4)
+          if (_availableUpdate != null)
             MaterialBanner(
               content: Text(
                 'Update ${_availableUpdate!.tagName} available (${_availableUpdate!.formattedSize})',
               ),
-              leading: const Icon(Icons.system_update),
+              leading: Icon(Icons.system_update, color: theme.colorScheme.primary),
+              backgroundColor: theme.colorScheme.surfaceContainer,
               actions: [
                 TextButton(
-                  onPressed: () => setState(() => _selectedIndex = 4),
+                  onPressed: _openUpdatesPage,
                   child: const Text('VIEW UPDATE'),
                 ),
               ],
@@ -268,36 +423,38 @@ class _AppShellState extends State<AppShell> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: theme.colorScheme.outlineVariant, width: 1),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.description_outlined),
-            selectedIcon: const Icon(Icons.description_rounded),
-            label: isDoctor ? 'Review' : 'Reports',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.smart_toy_outlined),
-            selectedIcon: Icon(Icons.smart_toy_rounded),
-            label: 'AI Chat',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.medical_services_outlined),
-            selectedIcon: const Icon(Icons.medical_services_rounded),
-            label: isDoctor ? 'Schedule' : 'Doctors',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.system_update_outlined),
-            selectedIcon: Icon(Icons.system_update_rounded),
-            label: 'Updates',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+          destinations: [
+            const NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.description_outlined),
+              selectedIcon: const Icon(Icons.description_rounded),
+              label: isDoctor ? 'Review' : 'Reports',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.auto_awesome_outlined, color: theme.colorScheme.secondary),
+              selectedIcon: Icon(Icons.auto_awesome_rounded, color: theme.colorScheme.secondary),
+              label: 'AI Chat',
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.medical_services_outlined),
+              selectedIcon: const Icon(Icons.medical_services_rounded),
+              label: isDoctor ? 'Schedule' : 'Doctors',
+            ),
+          ],
+        ),
       ),
     );
   }
