@@ -65,5 +65,44 @@ void main() {
       );
       expect(info.apkUrl, endsWith('app-release.apk'));
     });
+
+    test('prefers arm64-v8a split APK and parses per-asset SHA-256', () {
+      const arm64Hash = '1111111111111111111111111111111111111111111111111111111111111111';
+      const arm32Hash = '2222222222222222222222222222222222222222222222222222222222222222';
+      final sample = <String, dynamic>{
+        'tag_name': 'v1.1.1',
+        'name': 'IASO Med v1.1.1',
+        'body': '**APK Checksums (SHA-256):**\n'
+            'app-armeabi-v7a-release.apk: $arm32Hash\n'
+            'app-arm64-v8a-release.apk: $arm64Hash\n',
+        'assets': [
+          {
+            'name': 'app-armeabi-v7a-release.apk',
+            'size': 18000000,
+            'browser_download_url': 'https://example.com/app-armeabi-v7a-release.apk',
+          },
+          {
+            'name': 'app-arm64-v8a-release.apk',
+            'size': 21000000,
+            'browser_download_url': 'https://example.com/app-arm64-v8a-release.apk',
+          },
+        ],
+      };
+
+      final info = AppReleaseInfo.fromJson(sample);
+      expect(info.apkName, 'app-arm64-v8a-release.apk');
+      expect(info.expectedSha256, arm64Hash);
+    });
+  });
+
+  group('RollingSpeedEstimator', () {
+    test('tracks recent throughput over sliding window', () {
+      final est = RollingSpeedEstimator(windowMs: 2000);
+      est.addSample(0, 0);
+      est.addSample(1000, 100 * 1024); // slow start
+      est.addSample(3000, 2100 * 1024); // jumped to ~1 MB/s
+      final speed = est.addSample(4000, 3100 * 1024);
+      expect(speed, greaterThan(900 * 1024));
+    });
   });
 }

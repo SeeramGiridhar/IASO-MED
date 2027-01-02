@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
@@ -7,11 +9,69 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'config.dart';
 
+/// Selects the best APK asset from a GitHub Release.
+/// Prefers [preferredAbi] (default `arm64-v8a`), then `armeabi-v7a`, then universal `app-release.apk`.
+Map<String, dynamic>? selectBestApkAsset(
+  List<Map<String, dynamic>> assets, {
+  String preferredAbi = 'arm64-v8a',
+}) {
+  final apks = assets.where((a) {
+    final name = (a['name'] ?? '').toString().toLowerCase();
+    return name.endsWith('.apk');
+  }).toList();
+  if (apks.isEmpty) return null;
+
+  for (final pattern in [preferredAbi, 'armeabi-v7a', 'universal', 'app-release.apk']) {
+    for (final asset in apks) {
+      final name = (asset['name'] ?? '').toString().toLowerCase();
+      if (name.contains(pattern)) return asset;
+    }
+  }
+  return apks.first;
+}
+
+/// Parses expected SHA-256 checksum for [assetName] from release notes,
+/// falling back to legacy single-APK `SHA-256: <hex>` lines.
+String? parseExpectedSha256(String body, {String? assetName}) {
+  if (assetName != null && assetName.isNotEmpty) {
+    final escaped = RegExp.escape(assetName);
+    final perAsset = RegExp('$escaped\\s*[:\\s]+([0-9a-fA-F]{64})').firstMatch(body);
+    if (perAsset != null) return perAsset.group(1)?.toLowerCase();
+  }
+  final legacy = RegExp(r'SHA-?256:\s*([0-9a-fA-F]{64})').firstMatch(body);
+  return legacy?.group(1)?.toLowerCase();
+}
+
+/// Computes live download throughput over a short rolling window so initial TLS/redirect
+/// delays don't keep the displayed speed artificially low.
+class RollingSpeedEstimator {
+  final int windowMs;
+  final Queue<({int timeMs, int totalBytes})> _samples = Queue();
+
+  RollingSpeedEstimator({this.windowMs = 2000});
+
+  double addSample(int timeMs, int totalBytes) {
+    _samples.addLast((timeMs: timeMs, totalBytes: totalBytes));
+    while (_samples.length > 2 && timeMs - _samples.first.timeMs > windowMs) {
+      _samples.removeFirst();
+    }
+    if (_samples.length < 2) {
+      return timeMs > 0 ? totalBytes / (timeMs / 1000.0) : 0;
+    }
+    final first = _samples.first;
+    final dtMs = timeMs - first.timeMs;
+    final db = totalBytes - first.totalBytes;
+    if (dtMs <= 0 || db < 0) return 0;
+    return db / (dtMs / 1000.0);
+  }
+}
+
 class AppReleaseInfo {
   final String tagName;
   final String title;
   final String body;
   final String? apkUrl;
+  final String? apkName;
   final int apkSizeBytes;
   final String? expectedSha256;
   final DateTime? publishedAt;
@@ -21,6 +81,7 @@ class AppReleaseInfo {
     required this.title,
     required this.body,
     required this.apkUrl,
+    this.apkName,
     required this.apkSizeBytes,
     this.expectedSha256,
     this.publishedAt,
@@ -49,27 +110,20 @@ class AppReleaseInfo {
         .whereType<Map<String, dynamic>>()
         .toList();
 
-    Map<String, dynamic>? apkAsset;
-    for (final asset in assets) {
-      final name = (asset['name'] ?? '').toString().toLowerCase();
-      if (name.endsWith('.apk')) {
-        apkAsset = asset;
-        break;
-      }
-    }
-
+    final apkAsset = selectBestApkAsset(assets);
+    final apkName = apkAsset?['name']?.toString();
     final body = (json['body'] ?? '').toString();
-    final shaMatch = RegExp(r'SHA-?256:\s*([0-9a-fA-F]{64})').firstMatch(body);
 
     return AppReleaseInfo(
       tagName: (json['tag_name'] ?? '').toString(),
       title: (json['name'] ?? json['tag_name'] ?? 'Release').toString(),
       body: body,
       apkUrl: apkAsset?['browser_download_url']?.toString(),
+      apkName: apkName,
       apkSizeBytes: (apkAsset?['size'] is num)
           ? (apkAsset!['size'] as num).toInt()
           : 0,
-      expectedSha256: shaMatch?.group(1)?.toLowerCase(),
+      expectedSha256: parseExpectedSha256(body, assetName: apkName),
       publishedAt: DateTime.tryParse((json['published_at'] ?? '').toString()),
     );
   }
@@ -246,11 +300,12 @@ class AppUpdater {
         .toList();
   }
 
-  /// Downloads APK with live MB / % / speed / ETA updates (in-app AND notification bar),
-  /// verifies SHA-256 checksum if present, and opens the Android in-place installer.
+  /// Downloads APK with live rolling speed, non-blocking notification updates,
+  /// automatic retry on network/SHA-256 failure, and opens the Android in-place installer.
   Future<String> downloadAndInstall(
     AppReleaseInfo release, {
     required void Function(UpdateProgress progress) onProgress,
+    int maxRetries = 2,
   }) async {
     final url = release.apkUrl;
     if (url == null || url.isEmpty) {
@@ -259,76 +314,90 @@ class AppUpdater {
 
     await _notifications.init();
 
-    final req = http.Request('GET', Uri.parse(url));
-    final streamed = await _client.send(req);
-    if (streamed.statusCode != 200) {
-      throw Exception('APK download failed (HTTP ${streamed.statusCode})');
-    }
-
-    final total = streamed.contentLength ?? release.apkSizeBytes;
     final dir = await getTemporaryDirectory();
     final safeTag = release.tagName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final file = File('${dir.path}/iaso-med-$safeTag.apk');
-    final sink = file.openWrite();
 
-    final stopwatch = Stopwatch()..start();
-    var lastEmitMs = 0;
-    var received = 0;
+    Object? lastError;
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      final sink = file.openWrite();
+      final stopwatch = Stopwatch()..start();
+      final speedEstimator = RollingSpeedEstimator(windowMs: 2000);
+      var lastEmitMs = 0;
+      var received = 0;
 
-    try {
-      await for (final chunk in streamed.stream) {
-        sink.add(chunk);
-        received += chunk.length;
+      try {
+        final req = http.Request('GET', Uri.parse(url));
+        final streamed = await _client.send(req);
+        if (streamed.statusCode != 200) {
+          throw Exception('APK download failed (HTTP ${streamed.statusCode})');
+        }
 
-        final elapsedMs = stopwatch.elapsedMilliseconds;
-        final isComplete = total > 0 && received >= total;
-        if (elapsedMs - lastEmitMs >= 250 || isComplete) {
-          lastEmitMs = elapsedMs;
-          final elapsedSec = elapsedMs > 0 ? elapsedMs / 1000.0 : 0.001;
-          final speed = received / elapsedSec;
-          final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
-          final progress = UpdateProgress(
-            fraction: fraction,
-            receivedBytes: received,
-            totalBytes: total,
-            bytesPerSecond: speed,
-          );
-          onProgress(progress);
-          await _notifications.showProgress(release.tagName, progress);
+        final total = streamed.contentLength ?? release.apkSizeBytes;
+
+        await for (final chunk in streamed.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+
+          final elapsedMs = stopwatch.elapsedMilliseconds;
+          final isComplete = total > 0 && received >= total;
+          // Throttle to 700ms and never await notification calls inside the stream loop.
+          if (elapsedMs - lastEmitMs >= 700 || isComplete) {
+            lastEmitMs = elapsedMs;
+            final speed = speedEstimator.addSample(elapsedMs, received);
+            final fraction = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+            final progress = UpdateProgress(
+              fraction: fraction,
+              receivedBytes: received,
+              totalBytes: total,
+              bytesPerSecond: speed,
+            );
+            onProgress(progress);
+            unawaited(_notifications.showProgress(release.tagName, progress));
+          }
+        }
+        await sink.flush();
+        await sink.close();
+        stopwatch.stop();
+
+        // Verify file integrity if release notes include SHA-256
+        if (release.expectedSha256 != null) {
+          final bytes = await file.readAsBytes();
+          final actual = sha256.convert(bytes).toString().toLowerCase();
+          if (actual != release.expectedSha256) {
+            await file.delete().catchError((_) => file);
+            throw Exception('APK SHA-256 mismatch! Download cancelled for safety.');
+          }
+        }
+
+        unawaited(_notifications.showComplete(
+          'IASO Med ${release.tagName} ready',
+          'Opening Android installer — your login & data stay safe.',
+        ));
+
+        await OpenFilex.open(file.path);
+        return file.path;
+      } catch (e) {
+        lastError = e;
+        try {
+          await sink.close();
+        } catch (_) {}
+        stopwatch.stop();
+        if (await file.exists()) {
+          await file.delete().catchError((_) => file);
+        }
+        if (attempt < maxRetries) {
+          await Future<void>.delayed(Duration(seconds: attempt + 1));
+          continue;
         }
       }
-      await sink.flush();
-    } catch (e) {
-      await _notifications.showComplete(
-        'Update download failed',
-        'Could not finish downloading ${release.tagName}. Tap Updates tab to retry.',
-      );
-      rethrow;
-    } finally {
-      await sink.close();
-      stopwatch.stop();
     }
 
-    // Verify file integrity if release notes include SHA-256
-    if (release.expectedSha256 != null) {
-      final bytes = await file.readAsBytes();
-      final actual = sha256.convert(bytes).toString().toLowerCase();
-      if (actual != release.expectedSha256) {
-        await file.delete().catchError((_) => file);
-        await _notifications.showComplete(
-          'Update blocked (SHA-256 mismatch)',
-          'Downloaded file failed safety verification.',
-        );
-        throw Exception('APK SHA-256 mismatch! Download cancelled for safety.');
-      }
-    }
-
-    await _notifications.showComplete(
-      'IASO Med ${release.tagName} ready',
-      'Opening Android installer — your login & data stay safe.',
-    );
-
-    await OpenFilex.open(file.path);
-    return file.path;
+    final isMismatch = lastError.toString().contains('SHA-256');
+    unawaited(_notifications.showComplete(
+      isMismatch ? 'Update blocked (SHA-256 mismatch)' : 'Update download failed',
+      'Could not verify ${release.tagName}. Tap Updates tab to retry on Wi-Fi.',
+    ));
+    throw lastError ?? Exception('Update download failed.');
   }
 }
