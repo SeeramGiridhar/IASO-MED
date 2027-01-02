@@ -168,7 +168,7 @@ export default function RegisterPage() {
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">Check Your Email</h1>
                         <p className="text-sm text-gray-600 mt-2 leading-relaxed">
-                            We sent a verification link to <strong>{registeredEmail}</strong>. Click the confirmation link in your Gmail to verify your email address.
+                            We sent a verification link to <strong>{registeredEmail}</strong>. Click the confirmation link in your email inbox to verify your email address.
                         </p>
                     </div>
                     <Link

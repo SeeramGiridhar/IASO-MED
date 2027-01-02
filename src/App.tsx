@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ComponentType } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, type ComponentType } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider } from './context/AuthContext';
@@ -56,23 +56,13 @@ const DoctorProfile = lazyWithRetry(() => import('./pages/doctor/DoctorProfile')
 const DoctorVerifications = lazyWithRetry(() => import('./pages/admin/DoctorVerifications'));
 const MessagesPage = lazyWithRetry(() => import('./pages/shared/MessagesPage'));
 
-function PageFallback() {
-  return (
-    <div className="min-h-[70vh] flex flex-col items-center justify-center">
-      <div className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
-      <p className="mt-4 text-sm font-medium text-gray-400">Loading page...</p>
-    </div>
-  );
-}
-
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter basename={import.meta.env.BASE_URL}>
-        <Suspense fallback={<PageFallback />}>
-          <Routes>
-            <Route element={<Layout />}>
-              {/* Public */}
+        <Routes>
+          <Route element={<Layout />}>
+            {/* Public */}
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
@@ -84,6 +74,9 @@ function App() {
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsOfServicePage />} />
               <Route path="/hipaa" element={<HipaaCompliancePage />} />
+
+              {/* Patient Base Route Redirect */}
+              <Route path="/patient" element={<Navigate to="/patient/dashboard" replace />} />
 
               {/* Patient Routes - Protected */}
               <Route path="/patient/dashboard" element={
@@ -137,6 +130,9 @@ function App() {
                 </ProtectedRoute>
               } />
 
+              {/* Doctor Base Route Redirect */}
+              <Route path="/doctor" element={<Navigate to="/doctor/dashboard" replace />} />
+
               {/* Doctor Routes - Protected */}
               <Route path="/doctor/dashboard" element={
                 <ProtectedRoute allowedRole="doctor">
@@ -169,6 +165,9 @@ function App() {
                 </ProtectedRoute>
               } />
 
+              {/* Admin Base Route Redirect */}
+              <Route path="/admin" element={<Navigate to="/admin/verifications" replace />} />
+
               {/* Admin Routes - Protected */}
               <Route path="/admin/verifications" element={
                 <ProtectedRoute allowedRole="admin">
@@ -178,9 +177,8 @@ function App() {
 
               {/* 404 Catch-All */}
               <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-        </Suspense>
+          </Route>
+        </Routes>
         <Analytics />
         <SpeedInsights />
       </BrowserRouter>

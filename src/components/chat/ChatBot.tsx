@@ -233,12 +233,14 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                             <div className="flex items-center gap-1">
                                 <button
                                     onClick={() => setIsMinimized(!isMinimized)}
+                                    aria-label={isMinimized ? 'Expand chat' : 'Minimize chat'}
                                     className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-white/80 hover:text-white"
                                 >
                                     {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minus className="w-4 h-4" />}
                                 </button>
                                 <button
                                     onClick={() => setIsOpen(false)}
+                                    aria-label="Close chat"
                                     className="p-1.5 hover:bg-white/10 rounded-lg transition-colors text-white/80 hover:text-white"
                                 >
                                     <X className="w-4 h-4" />
@@ -312,6 +314,7 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                                         <button
                                             type="submit"
                                             disabled={!input.trim() || isLoading}
+                                            aria-label="Send message"
                                             className="p-2.5 bg-primary-600 text-white rounded-xl hover:bg-primary-700 disabled:opacity-50 disabled:pointer-events-none transition-all shadow-md shadow-primary-500/20"
                                         >
                                             <Send className="w-4 h-4" />
@@ -332,6 +335,7 @@ export default function ChatBot({ initialOpen = false }: { initialOpen?: boolean
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setIsOpen(true)}
+                    aria-label="Open Health Assistant"
                     className="w-14 h-14 bg-gradient-to-tr from-primary-600 to-primary-500 rounded-full flex items-center justify-center text-white shadow-xl shadow-primary-500/30 hover:shadow-primary-500/50 transition-all border-2 border-white/20"
                 >
                     <MessageCircle className="w-6 h-6" />

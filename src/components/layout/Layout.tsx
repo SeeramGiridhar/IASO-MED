@@ -59,7 +59,7 @@ export default function Layout() {
             };
             tryScroll();
         } else {
-            window.scrollTo(0, 0);
+            window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
         }
     }, [location.pathname, location.hash]);
 
@@ -73,7 +73,16 @@ export default function Layout() {
         <div className="min-h-screen flex flex-col bg-gray-50">
             <Navbar />
             <main className="flex-1 pt-16">
-                <Outlet />
+                <Suspense
+                    fallback={
+                        <div className="min-h-[70vh] flex flex-col items-center justify-center">
+                            <div className="w-10 h-10 border-4 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+                            <p className="mt-4 text-sm font-medium text-gray-400">Loading page...</p>
+                        </div>
+                    }
+                >
+                    <Outlet />
+                </Suspense>
             </main>
             <Footer />
             {isChatLoaded ? (

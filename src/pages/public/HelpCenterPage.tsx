@@ -80,14 +80,20 @@ export default function HelpCenterPage() {
         },
     ];
 
-    const filteredCategories = categories.map((cat) => ({
-        ...cat,
-        faqs: cat.faqs.filter(
-            (faq) =>
-                faq.q.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                faq.a.toLowerCase().includes(searchQuery.toLowerCase())
-        ),
-    })).filter((cat) => cat.faqs.length > 0);
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const filteredCategories = categories.map((cat) => {
+        const matchesCategoryTitle = normalizedQuery.length > 0 && cat.title.toLowerCase().includes(normalizedQuery);
+        return {
+            ...cat,
+            faqs: matchesCategoryTitle
+                ? cat.faqs
+                : cat.faqs.filter(
+                    (faq) =>
+                        faq.q.toLowerCase().includes(normalizedQuery) ||
+                        faq.a.toLowerCase().includes(normalizedQuery)
+                ),
+        };
+    }).filter((cat) => cat.faqs.length > 0);
 
     return (
         <div className="min-h-screen bg-gray-50 py-16">
