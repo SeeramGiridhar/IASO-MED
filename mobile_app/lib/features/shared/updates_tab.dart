@@ -344,7 +344,7 @@ class _ReleaseHistoryCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (release.apkUrl != null) ...[
+            if (release.apkUrl != null && !isInstalled) ...[
               const SizedBox(height: 10),
               Align(
                 alignment: Alignment.centerRight,
@@ -357,7 +357,7 @@ class _ReleaseHistoryCard extends StatelessWidget {
                     : OutlinedButton.icon(
                         onPressed: disabled ? null : onInstall,
                         icon: const Icon(Icons.download_rounded, size: 18),
-                        label: Text(isInstalled ? 'Reinstall' : 'Install APK'),
+                        label: const Text('Install APK'),
                       ),
               ),
             ],
