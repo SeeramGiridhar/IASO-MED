@@ -8,6 +8,9 @@ import 'config.dart';
 /// Shared HTTPS client for Vercel serverless endpoints (`/api/analyze`, `/api/chat`).
 /// Automatically attaches the authenticated user's Supabase JWT Bearer token and enforces timeouts.
 class IasoApiClient {
+  /// Shared singleton client to reuse HTTP keep-alive TCP/TLS connections across tabs.
+  static final IasoApiClient shared = IasoApiClient();
+
   final String baseUrl;
   final http.Client _client;
   final Duration chatTimeout;

@@ -102,25 +102,56 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
     }
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final firstName = widget.userName.split(' ').first;
+    final hasFlagged = _attentionReports > 0;
+    const amber = Color(0xFFD97706);
 
     return RefreshIndicator(
       onRefresh: _loadDashboard,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            'Welcome, $firstName',
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Your AI health overview and recent reports at a glance.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          // Hero welcome card (Option A: Calm Clinical Teal gradient)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0D9488), Color(0xFF0EA5E9)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_greeting()}, $firstName',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _loading
+                      ? 'Refreshing your health overview…'
+                      : '$_totalReports reports • $_upcomingVisits upcoming visit${_upcomingVisits == 1 ? '' : 's'}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.92),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -136,6 +167,8 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                   label: 'Reports',
                   value: _loading ? '…' : '$_totalReports',
                   icon: Icons.description_outlined,
+                  accent: theme.colorScheme.primary,
+                  onTap: widget.onOpenReports,
                 ),
               ),
               const SizedBox(width: 10),
@@ -144,6 +177,9 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                   label: 'Flagged',
                   value: _loading ? '…' : '$_attentionReports',
                   icon: Icons.warning_amber_rounded,
+                  accent: hasFlagged ? amber : theme.colorScheme.primary,
+                  highlighted: hasFlagged,
+                  onTap: widget.onOpenReports,
                 ),
               ),
               const SizedBox(width: 10),
@@ -152,6 +188,8 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
                   label: 'Visits',
                   value: _loading ? '…' : '$_upcomingVisits',
                   icon: Icons.event_available_outlined,
+                  accent: theme.colorScheme.secondary,
+                  onTap: widget.onOpenDoctors,
                 ),
               ),
             ],
@@ -169,17 +207,17 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
               FilledButton.icon(
                 onPressed: widget.onOpenReports,
                 icon: const Icon(Icons.description_rounded, size: 18),
-                label: const Text('View Reports'),
+                label: const Text('Reports'),
               ),
               FilledButton.tonalIcon(
                 onPressed: widget.onOpenChat,
-                icon: const Icon(Icons.smart_toy_rounded, size: 18),
-                label: const Text('Ask IASO AI'),
+                icon: Icon(Icons.auto_awesome_rounded, size: 18, color: theme.colorScheme.secondary),
+                label: const Text('Ask AI'),
               ),
               OutlinedButton.icon(
                 onPressed: widget.onOpenDoctors,
                 icon: const Icon(Icons.medical_services_outlined, size: 18),
-                label: const Text('Find Doctors'),
+                label: const Text('Doctors'),
               ),
             ],
           ),
@@ -210,10 +248,21 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_recentReports.isEmpty)
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No medical reports yet. Upload your first report from the web or Reports tab.'),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('No medical reports yet. Upload your first report to get AI insights.'),
+                    const SizedBox(height: 10),
+                    TextButton.icon(
+                      onPressed: widget.onOpenReports,
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: const Text('Open Reports'),
+                    ),
+                  ],
+                ),
               ),
             )
           else
@@ -221,8 +270,17 @@ class _PatientHomeTabState extends State<PatientHomeTab> {
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
-                  leading: const Icon(Icons.assignment_outlined),
-                  title: Text(report.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  leading: CircleAvatar(
+                    backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
+                    child: Icon(Icons.assignment_outlined, color: theme.colorScheme.primary, size: 20),
+                  ),
+                  title: Text(
+                    report.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text('${report.category} • ${report.reportDate}'),
                   trailing: ReportSeverityChip(status: report.status),
                   onTap: () => Navigator.of(context).push(
@@ -242,34 +300,55 @@ class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final Color accent;
+  final bool highlighted;
+  final VoidCallback? onTap;
 
   const _StatCard({
     required this.label,
     required this.value,
     required this.icon,
+    required this.accent,
+    this.highlighted = false,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        child: Column(
-          children: [
-            Icon(icon, color: theme.colorScheme.primary, size: 22),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      color: highlighted ? accent.withValues(alpha: 0.08) : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: highlighted ? accent.withValues(alpha: 0.35) : theme.colorScheme.outlineVariant,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: accent.withValues(alpha: 0.14),
+                child: Icon(icon, color: accent, size: 19),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

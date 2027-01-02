@@ -106,7 +106,7 @@ class ReportUploadQueue extends ChangeNotifier {
     required this.userId,
     IasoApiClient? apiClient,
     this.onReportSaved,
-  }) : _api = apiClient ?? IasoApiClient();
+  }) : _api = apiClient ?? IasoApiClient.shared;
 
   List<UploadTaskItem> get tasks => List.unmodifiable(_tasks);
 

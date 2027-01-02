@@ -151,24 +151,56 @@ class _DoctorHomeTabState extends State<DoctorHomeTab> {
     return '${dt.day}/${dt.month}/${dt.year} • $hh:$mm';
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final doctorName = widget.userName.replaceFirst(RegExp(r'^Dr\.?\s*', caseSensitive: false), '');
+    final hasPending = _pendingCount > 0;
+    const amber = Color(0xFFD97706);
 
     return RefreshIndicator(
       onRefresh: _loadDashboard,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            'Dr. ${widget.userName.replaceFirst(RegExp(r'^Dr\.?\s*', caseSensitive: false), '')}',
-            style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Manage your schedule, pending requests, and shared lab reports.',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          // Deep teal hero card matching Option A Doctor Home mockup
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_greeting()}, Dr. $doctorName',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _loading
+                      ? 'Refreshing your schedule…'
+                      : '$_todayCount visit${_todayCount == 1 ? '' : 's'} today • $_pendingCount pending request${_pendingCount == 1 ? '' : 's'}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.92),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
@@ -179,16 +211,40 @@ class _DoctorHomeTabState extends State<DoctorHomeTab> {
             ),
           Row(
             children: [
-              Expanded(child: _DoctorStat(label: 'Today', value: _loading ? '…' : '$_todayCount', icon: Icons.today)),
+              Expanded(
+                child: _DoctorStat(
+                  label: 'Today',
+                  value: _loading ? '…' : '$_todayCount',
+                  icon: Icons.today,
+                  accent: theme.colorScheme.primary,
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: _DoctorStat(label: 'Pending', value: _loading ? '…' : '$_pendingCount', icon: Icons.hourglass_top)),
+              Expanded(
+                child: _DoctorStat(
+                  label: 'Pending',
+                  value: _loading ? '…' : '$_pendingCount',
+                  icon: Icons.hourglass_top,
+                  accent: hasPending ? amber : theme.colorScheme.primary,
+                  highlighted: hasPending,
+                ),
+              ),
               const SizedBox(width: 10),
-              Expanded(child: _DoctorStat(label: 'Reports', value: _loading ? '…' : '$_sharedReportsCount', icon: Icons.assignment_outlined)),
+              Expanded(
+                child: _DoctorStat(
+                  label: 'Reports',
+                  value: _loading ? '…' : '$_sharedReportsCount',
+                  icon: Icons.assignment_outlined,
+                  accent: theme.colorScheme.secondary,
+                  onTap: widget.onOpenReview,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
           Wrap(
             spacing: 10,
+            runSpacing: 10,
             children: [
               FilledButton.tonalIcon(
                 onPressed: widget.onOpenReview,
@@ -236,22 +292,52 @@ class _DoctorStat extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final Color accent;
+  final bool highlighted;
+  final VoidCallback? onTap;
 
-  const _DoctorStat({required this.label, required this.value, required this.icon});
+  const _DoctorStat({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.accent,
+    this.highlighted = false,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Column(
-          children: [
-            Icon(icon, color: theme.colorScheme.primary, size: 22),
-            const SizedBox(height: 6),
-            Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-            Text(label, style: theme.textTheme.bodySmall),
-          ],
+      color: highlighted ? accent.withValues(alpha: 0.08) : null,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: highlighted ? accent.withValues(alpha: 0.35) : theme.colorScheme.outlineVariant,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              CircleAvatar(
+                radius: 18,
+                backgroundColor: accent.withValues(alpha: 0.14),
+                child: Icon(icon, color: accent, size: 19),
+              ),
+              const SizedBox(height: 8),
+              Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(
+                label,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -273,9 +359,25 @@ class _AppointmentActionCard extends StatelessWidget {
     required this.onAction,
   });
 
+  Color _statusColor(BuildContext context) {
+    switch (status.toLowerCase()) {
+      case 'pending':
+        return const Color(0xFFD97706);
+      case 'confirmed':
+        return Theme.of(context).colorScheme.primary;
+      case 'completed':
+        return const Color(0xFF059669);
+      case 'cancelled':
+        return Theme.of(context).colorScheme.error;
+      default:
+        return Theme.of(context).colorScheme.onSurfaceVariant;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final actions = allowedDoctorActions(status);
+    final badgeColor = _statusColor(context);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -287,24 +389,41 @@ class _AppointmentActionCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(reason, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(reason, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 ),
-                Chip(label: Text(status.toUpperCase())),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: badgeColor.withValues(alpha: 0.28)),
+                  ),
+                  child: Text(
+                    status.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: badgeColor,
+                    ),
+                  ),
+                ),
               ],
             ),
+            const SizedBox(height: 4),
             Text(dateLabel, style: Theme.of(context).textTheme.bodySmall),
             if (sharedCount > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   '$sharedCount shared report(s)',
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                 ),
               ),
             if (actions.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   for (final next in actions)
                     next == 'cancelled'
