@@ -1,15 +1,17 @@
--- Additive migration for L3 shared AI chat response cache (`public.ai_cache`).
--- Review and run manually in the Supabase SQL Editor when ready.
--- Safe & idempotent: uses IF NOT EXISTS.
+-- Additive, idempotent migration for L3 shared AI chat response cache (`public.ai_cache`).
+-- Works both on fresh databases and on existing `ai_cache` tables created earlier
+-- with only (prompt_hash, response_text, created_at).
 
 create table if not exists public.ai_cache (
   prompt_hash text primary key,
-  preferred_language text not null default 'en',
-  prompt_preview text,
   response_text text not null,
-  created_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '30 days')
+  created_at timestamptz not null default timezone('utc'::text, now())
 );
+
+alter table public.ai_cache
+  add column if not exists preferred_language text not null default 'en',
+  add column if not exists prompt_preview text,
+  add column if not exists expires_at timestamptz not null default (now() + interval '30 days');
 
 create index if not exists idx_ai_cache_lang_expires
   on public.ai_cache (preferred_language, expires_at);
