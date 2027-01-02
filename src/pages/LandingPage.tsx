@@ -106,80 +106,62 @@ export default function LandingPage() {
                             </div>
                         </div>
 
-                        {/* Right - Hero Visual: Live AI Report Analysis Preview */}
+                        {/* Right - Hero Visual: Honest Overview Card (no sample/fake values) */}
                         <div className="relative">
-                            <div className="relative bg-white rounded-3xl shadow-2xl shadow-gray-200/70 border border-gray-100 p-6 sm:p-7 space-y-4">
+                            <div className="relative bg-white rounded-3xl shadow-2xl shadow-gray-200/70 border border-gray-100 p-6 sm:p-7 space-y-5">
                                 {/* Header */}
-                                <div className="flex items-center justify-between pb-3.5 border-b border-gray-100">
-                                    <div className="flex items-center gap-3">
-                                        <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
-                                            <FileText className="w-5 h-5" />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900">Comprehensive Metabolic Panel</p>
-                                            <p className="text-xs text-gray-600">Sample Lab Analysis &bull; AI Extracted</p>
-                                        </div>
+                                <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
+                                    <div className="w-10 h-10 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
+                                        <Brain className="w-5 h-5" />
                                     </div>
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-green-50 text-green-700 rounded-full text-xs font-semibold">
-                                        <CheckCircle2 className="w-3.5 h-3.5" />
-                                        Analysis Ready
-                                    </span>
-                                </div>
-
-                                {/* Biomarker Preview Grid */}
-                                <div className="grid grid-cols-2 gap-2.5">
-                                    <div className="p-3 bg-amber-50/70 border border-amber-100 rounded-2xl">
-                                        <div className="flex justify-between items-start">
-                                            <span className="text-[11px] font-medium text-gray-700">Fasting Glucose</span>
-                                            <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">High</span>
-                                        </div>
-                                        <p className="text-base font-extrabold text-gray-900 mt-1">108 <span className="text-xs font-normal text-gray-600">mg/dL</span></p>
-                                        <p className="text-[10px] text-gray-600 mt-0.5">Ref: 70–99 mg/dL</p>
-                                    </div>
-
-                                    <div className="p-3 bg-gray-50 border border-gray-100 rounded-2xl">
-                                        <div className="flex justify-between items-start">
-                                            <span className="text-[11px] font-medium text-gray-700">Total Cholesterol</span>
-                                            <span className="text-[10px] font-bold text-green-800 bg-green-100 px-1.5 py-0.5 rounded">Normal</span>
-                                        </div>
-                                        <p className="text-base font-extrabold text-gray-900 mt-1">182 <span className="text-xs font-normal text-gray-600">mg/dL</span></p>
-                                        <p className="text-[10px] text-gray-600 mt-0.5">Ref: &lt; 200 mg/dL</p>
-                                    </div>
-
-                                    <div className="p-3 bg-gray-50 border border-gray-100 rounded-2xl">
-                                        <div className="flex justify-between items-start">
-                                            <span className="text-[11px] font-medium text-gray-700">Hemoglobin</span>
-                                            <span className="text-[10px] font-bold text-green-800 bg-green-100 px-1.5 py-0.5 rounded">Optimal</span>
-                                        </div>
-                                        <p className="text-base font-extrabold text-gray-900 mt-1">14.6 <span className="text-xs font-normal text-gray-600">g/dL</span></p>
-                                        <p className="text-[10px] text-gray-600 mt-0.5">Ref: 13.5–17.5 g/dL</p>
-                                    </div>
-
-                                    <div className="p-3 bg-gray-50 border border-gray-100 rounded-2xl">
-                                        <div className="flex justify-between items-start">
-                                            <span className="text-[11px] font-medium text-gray-700">eGFR (Kidney)</span>
-                                            <span className="text-[10px] font-bold text-green-800 bg-green-100 px-1.5 py-0.5 rounded">&gt; 90</span>
-                                        </div>
-                                        <p className="text-base font-extrabold text-gray-900 mt-1">98 <span className="text-xs font-normal text-gray-600">mL/min</span></p>
-                                        <p className="text-[10px] text-gray-600 mt-0.5">Ref: &gt; 60 mL/min</p>
+                                    <div>
+                                        <p className="text-sm font-bold text-gray-900">What You Get After Uploading</p>
+                                        <p className="text-xs text-gray-600">PDF or image lab reports &bull; Private by default</p>
                                     </div>
                                 </div>
 
-                                {/* Plain-Language Clinical Summary Box */}
+                                {/* Key capabilities */}
+                                <div className="space-y-3">
+                                    {[
+                                        {
+                                            icon: Upload,
+                                            title: 'Structured Value Extraction',
+                                            desc: 'Reads test names, measured values, and reference ranges directly from your report.',
+                                        },
+                                        {
+                                            icon: FileText,
+                                            title: 'Plain-Language Summary',
+                                            desc: 'Turns complex medical terms into simple explanations you can review before your visit.',
+                                        },
+                                        {
+                                            icon: Shield,
+                                            title: 'Private & Doctor-Shareable',
+                                            desc: 'Stored securely in your account. Share only with verified doctors you choose.',
+                                        },
+                                    ].map((item) => (
+                                        <div
+                                            key={item.title}
+                                            className="flex items-start gap-3 p-3.5 bg-gray-50 border border-gray-100 rounded-2xl"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-primary-50 text-primary-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                                <item.icon className="w-4 h-4" />
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-semibold text-gray-900">{item.title}</p>
+                                                <p className="text-xs text-gray-600 leading-relaxed mt-0.5">{item.desc}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Medical Disclaimer */}
                                 <div className="p-3.5 bg-primary-50/60 rounded-2xl border border-primary-100">
-                                    <div className="flex items-center gap-1.5 text-xs font-bold text-primary-800 mb-1">
-                                        <Brain className="w-3.5 h-3.5 text-primary-700" />
-                                        Plain-Language AI Summary
-                                    </div>
-                                    <p className="text-xs text-gray-700 leading-relaxed">
-                                        Blood panel shows optimal kidney &amp; lipid profiles. Fasting glucose is slightly elevated above normal baseline. Consider reviewing diet with a physician.
-                                    </p>
-                                    <p className="text-[11px] text-primary-800/80 font-medium mt-2 pt-2 border-t border-primary-100">
+                                    <p className="text-[11px] text-primary-800/90 font-medium">
                                         Medical Disclaimer: AI insights are for educational health literacy only — not medical advice or a substitute for a licensed doctor.
                                     </p>
                                 </div>
 
-                                {/* Specialist Callout */}
+                                {/* Guide Link */}
                                 <div className="flex items-center justify-between pt-1">
                                     <div className="flex items-center gap-2">
                                         <div className="w-7 h-7 rounded-lg bg-green-100 text-green-800 flex items-center justify-center">
