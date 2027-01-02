@@ -227,6 +227,7 @@ class AiChatCache {
           'expires_at': expiresIso,
         },
         onConflict: 'prompt_hash',
+        ignoreDuplicates: true,
       );
     } catch (_) {
       // Best-effort write; never block chat UX on cache errors.
