@@ -38,3 +38,8 @@ sample_blood_report.png
 keystore-base64.txt
 key.properties
 **/google-services.json
+
+# Flutter local cache / generated files
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins-dependencies
+mobile_app/build/

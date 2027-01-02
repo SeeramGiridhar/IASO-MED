@@ -37,10 +37,21 @@ class _DoctorReportsTabState extends State<DoctorReportsTab> {
 
     try {
       final client = Supabase.instance.client;
-      final appts = await client
-          .from('appointments')
-          .select('reports_shared')
-          .eq('doctor_id', uid);
+      // Fetch shared appointment IDs and directly assigned reports in parallel
+      final initial = await Future.wait<dynamic>([
+        client
+            .from('appointments')
+            .select('reports_shared')
+            .eq('doctor_id', uid),
+        client
+            .from('reports')
+            .select('id, title, category, report_type, hospital_clinic, status, report_date, created_at, notes, ai_summary, ai_analysis')
+            .eq('doctor_id', uid)
+            .order('created_at', ascending: false),
+      ]);
+
+      final appts = initial[0];
+      final direct = initial[1];
 
       final sharedIds = <String>{};
       for (final row in (appts as List<dynamic>).whereType<Map<String, dynamic>>()) {
@@ -51,12 +62,6 @@ class _DoctorReportsTabState extends State<DoctorReportsTab> {
           }
         }
       }
-
-      final direct = await client
-          .from('reports')
-          .select('id, title, category, report_type, hospital_clinic, status, report_date, created_at, notes, ai_summary, ai_analysis')
-          .eq('doctor_id', uid)
-          .order('created_at', ascending: false);
 
       final byId = <String, Map<String, dynamic>>{};
       for (final r in (direct as List<dynamic>).whereType<Map<String, dynamic>>()) {
