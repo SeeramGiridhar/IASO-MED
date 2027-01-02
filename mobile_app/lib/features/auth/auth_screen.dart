@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../shared/medical_disclaimer.dart';
 import 'auth_service.dart';
 
 /// Unified Login / Register / Forgot Password + Google OAuth deep-link screen.
@@ -147,8 +148,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 24),
                     SegmentedButton<String>(
                       segments: const [
-                        ButtonSegment(value: 'patient', label: Text('Patient'), icon: Icon(Icons.person)),
-                        ButtonSegment(value: 'doctor', label: Text('Doctor'), icon: Icon(Icons.medical_services)),
+                        ButtonSegment(
+                          value: 'patient',
+                          label: Text('Patient', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          icon: Icon(Icons.person),
+                        ),
+                        ButtonSegment(
+                          value: 'doctor',
+                          label: Text('Doctor', maxLines: 1, overflow: TextOverflow.ellipsis),
+                          icon: Icon(Icons.medical_services),
+                        ),
                       ],
                       selected: {_role},
                       onSelectionChanged: (sel) => setState(() => _role = sel.first),
@@ -257,8 +266,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         _isRegister
                             ? 'Already have an account? Sign In'
                             : 'New to IASO Med? Create Account',
+                        textAlign: TextAlign.center,
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    const MedicalDisclaimerBanner(),
                   ],
                 ),
               ),

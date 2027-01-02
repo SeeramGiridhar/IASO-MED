@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/ai_chat_cache.dart';
 import '../../core/api_client.dart';
+import '../shared/medical_disclaimer.dart';
 import 'patient_models.dart';
 
 class _ChatMessage {
@@ -146,10 +147,11 @@ class _AiChatTabState extends State<AiChatTab> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bubbleMaxWidth = MediaQuery.sizeOf(context).width * 0.84;
 
-    return Column(
-      children: [
-        SingleChildScrollView(
+    final headerSlivers = <Widget>[
+      SliverToBoxAdapter(
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: Row(
@@ -168,8 +170,10 @@ class _AiChatTabState extends State<AiChatTab> {
             ],
           ),
         ),
-        if (_messages.length <= 2)
-          SingleChildScrollView(
+      ),
+      if (_messages.length <= 2)
+        SliverToBoxAdapter(
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
             child: Row(
@@ -178,7 +182,11 @@ class _AiChatTabState extends State<AiChatTab> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ActionChip(
-                      avatar: Icon(Icons.bolt_rounded, size: 15, color: theme.colorScheme.secondary),
+                      avatar: Icon(
+                        Icons.bolt_rounded,
+                        size: 15,
+                        color: theme.colorScheme.secondary,
+                      ),
                       label: Text(prompt, style: const TextStyle(fontSize: 12)),
                       onPressed: _sending ? null : () => _send(prompt),
                     ),
@@ -186,123 +194,146 @@ class _AiChatTabState extends State<AiChatTab> {
               ],
             ),
           ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: _messages.length,
-            itemBuilder: (context, index) {
-              final msg = _messages[index];
-              return Align(
-                alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  constraints: const BoxConstraints(maxWidth: 310),
-                  decoration: BoxDecoration(
-                    color: msg.isUser
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(14),
-                    border: msg.isUser
-                        ? null
-                        : Border.all(color: theme.colorScheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        msg.text,
-                        style: TextStyle(
-                          color: msg.isUser
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurface,
-                        ),
+        ),
+      const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, 4, 12, 4),
+          child: MedicalDisclaimerBanner(compact: true),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.all(12),
+        sliver: SliverList.builder(
+          itemCount: _messages.length,
+          itemBuilder: (context, index) {
+            final msg = _messages[index];
+            return Align(
+              alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                constraints: BoxConstraints(maxWidth: bubbleMaxWidth),
+                decoration: BoxDecoration(
+                  color: msg.isUser
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: msg.isUser
+                      ? null
+                      : Border.all(color: theme.colorScheme.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      msg.text,
+                      style: TextStyle(
+                        color: msg.isUser
+                            ? theme.colorScheme.onPrimary
+                            : theme.colorScheme.onSurface,
                       ),
-                      if (msg.cacheLayer != null) ...[
-                        const SizedBox(height: 6),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.bolt_rounded,
-                                  size: 13,
+                    ),
+                    if (msg.cacheLayer != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.bolt_rounded,
+                                size: 13,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                _cacheLabel(msg.cacheLayer!, msg.cacheTopic),
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
                                   color: theme.colorScheme.primary,
                                 ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  _cacheLabel(msg.cacheLayer!, msg.cacheTopic),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (msg.sourcePrompt != null)
-                              TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-                                  minimumSize: const Size(0, 22),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                onPressed: _sending ? null : () => _send(msg.sourcePrompt, true),
-                                icon: const Icon(Icons.refresh_rounded, size: 12),
-                                label: const Text('Ask AI fresh', style: TextStyle(fontSize: 10)),
                               ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                          if (msg.sourcePrompt != null)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                                minimumSize: const Size(0, 22),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: _sending ? null : () => _send(msg.sourcePrompt, true),
+                              icon: const Icon(Icons.refresh_rounded, size: 12),
+                              label: const Text('Ask AI fresh', style: TextStyle(fontSize: 10)),
+                            ),
+                        ],
+                      ),
                     ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            'AI may make errors. Always consult a licensed doctor.',
-            style: TextStyle(fontSize: 11),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
-                    hintText: 'Ask a health question…',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: 'Send message',
-                onPressed: _sending ? null : _send,
-                icon: _sending
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.send_rounded),
+            );
+          },
+        ),
+      ),
+    ];
+
+    final inputBar = Padding(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              decoration: const InputDecoration(
+                hintText: 'Ask a health question…',
+                border: OutlineInputBorder(),
+                isDense: true,
               ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: 'Send message',
+            onPressed: _sending ? null : _send,
+            icon: _sending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.send_rounded),
+          ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final ultraTight =
+            constraints.maxHeight.isFinite && constraints.maxHeight < 150;
+        if (ultraTight) {
+          return CustomScrollView(
+            slivers: [
+              ...headerSlivers,
+              SliverToBoxAdapter(child: inputBar),
             ],
-          ),
-        ),
-      ],
+          );
+        }
+        return Column(
+          children: [
+            Expanded(
+              child: CustomScrollView(slivers: headerSlivers),
+            ),
+            inputBar,
+          ],
+        );
+      },
     );
   }
 }

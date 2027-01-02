@@ -3,17 +3,63 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'config.dart';
 
+typedef AbiProvider = Future<List<String>> Function();
+
+String _normalizeAbi(String rawAbi) {
+  final lower = rawAbi.trim().toLowerCase();
+  if (lower == 'armeabi') return 'armeabi-v7a';
+  if (lower == 'arm64_v8a') return 'arm64-v8a';
+  if (lower == 'armeabi_v7a') return 'armeabi-v7a';
+  if (lower == 'x86-64') return 'x86_64';
+  return lower;
+}
+
+/// Extracts the exact ABI token from an APK filename, or `null` for universal/generic APKs.
+/// Checks `x86_64` before `x86` and `armeabi-v7a` before `armeabi` so tokens never collide.
+String? _detectApkAbi(String lowerFileName) {
+  if (RegExp(r'(?:^|[-_. ])arm64[-_]v8a(?:$|[-_. ])').hasMatch(lowerFileName)) {
+    return 'arm64-v8a';
+  }
+  if (RegExp(r'(?:^|[-_. ])armeabi[-_]v7a(?:$|[-_. ])').hasMatch(lowerFileName)) {
+    return 'armeabi-v7a';
+  }
+  if (RegExp(r'(?:^|[-_. ])armeabi(?:$|[-_. ])').hasMatch(lowerFileName)) {
+    return 'armeabi-v7a';
+  }
+  if (RegExp(r'(?:^|[-_. ])x86[-_]64(?:$|[-_. ])').hasMatch(lowerFileName)) {
+    return 'x86_64';
+  }
+  if (RegExp(r'(?:^|[-_. ])x86(?:$|[-_. ])').hasMatch(lowerFileName)) {
+    return 'x86';
+  }
+  return null;
+}
+
+bool _isUniversalApk(String lowerFileName) {
+  return RegExp(r'(?:^|[-_. ])universal(?:$|[-_. ])').hasMatch(lowerFileName);
+}
+
+bool _isGenericReleaseApk(String lowerFileName) {
+  return lowerFileName == 'app-release.apk' ||
+      lowerFileName.endsWith('/app-release.apk');
+}
+
 /// Selects the best APK asset from a GitHub Release.
-/// Prefers [preferredAbi] (default `arm64-v8a`), then `armeabi-v7a`, then universal `app-release.apk`.
+/// When [supportedAbis] is non-empty, picks the first device-compatible ABI split APK
+/// and falls back only to universal/generic APKs (never incompatible split APKs).
+/// When [supportedAbis] is null or empty, prefers [preferredAbi] (default `arm64-v8a`),
+/// then `armeabi-v7a`, `x86_64`, `universal`, and `app-release.apk`.
 Map<String, dynamic>? selectBestApkAsset(
   List<Map<String, dynamic>> assets, {
   String preferredAbi = 'arm64-v8a',
+  List<String>? supportedAbis,
 }) {
   final apks = assets.where((a) {
     final name = (a['name'] ?? '').toString().toLowerCase();
@@ -21,10 +67,55 @@ Map<String, dynamic>? selectBestApkAsset(
   }).toList();
   if (apks.isEmpty) return null;
 
-  for (final pattern in [preferredAbi, 'armeabi-v7a', 'universal', 'app-release.apk']) {
+  if (supportedAbis != null && supportedAbis.isNotEmpty) {
+    final normalizedAbis = supportedAbis
+        .map(_normalizeAbi)
+        .where((abi) => abi.isNotEmpty)
+        .toList();
+
+    for (final targetAbi in normalizedAbis) {
+      for (final asset in apks) {
+        final name = (asset['name'] ?? '').toString().toLowerCase();
+        if (_detectApkAbi(name) == targetAbi) return asset;
+      }
+    }
+
     for (final asset in apks) {
       final name = (asset['name'] ?? '').toString().toLowerCase();
-      if (name.contains(pattern)) return asset;
+      if (_detectApkAbi(name) == null && _isUniversalApk(name)) return asset;
+    }
+    for (final asset in apks) {
+      final name = (asset['name'] ?? '').toString().toLowerCase();
+      if (_detectApkAbi(name) == null && _isGenericReleaseApk(name)) {
+        return asset;
+      }
+    }
+    for (final asset in apks) {
+      final name = (asset['name'] ?? '').toString().toLowerCase();
+      if (_detectApkAbi(name) == null) return asset;
+    }
+    return null;
+  }
+
+  final fallbackAbis = <String>[
+    _normalizeAbi(preferredAbi),
+    'armeabi-v7a',
+    'x86_64',
+  ];
+  for (final targetAbi in fallbackAbis) {
+    for (final asset in apks) {
+      final name = (asset['name'] ?? '').toString().toLowerCase();
+      if (_detectApkAbi(name) == targetAbi) return asset;
+    }
+  }
+  for (final asset in apks) {
+    final name = (asset['name'] ?? '').toString().toLowerCase();
+    if (_detectApkAbi(name) == null && _isUniversalApk(name)) return asset;
+  }
+  for (final asset in apks) {
+    final name = (asset['name'] ?? '').toString().toLowerCase();
+    if (_detectApkAbi(name) == null && _isGenericReleaseApk(name)) {
+      return asset;
     }
   }
   return apks.first;
@@ -35,10 +126,16 @@ Map<String, dynamic>? selectBestApkAsset(
 String? parseExpectedSha256(String body, {String? assetName}) {
   if (assetName != null && assetName.isNotEmpty) {
     final escaped = RegExp.escape(assetName);
-    final perAsset = RegExp('$escaped\\s*[:\\s]+([0-9a-fA-F]{64})').firstMatch(body);
+    final perAsset = RegExp(
+      '$escaped\\s*[:\\s]+([0-9a-fA-F]{64})',
+      caseSensitive: false,
+    ).firstMatch(body);
     if (perAsset != null) return perAsset.group(1)?.toLowerCase();
   }
-  final legacy = RegExp(r'SHA-?256:\s*([0-9a-fA-F]{64})').firstMatch(body);
+  final legacy = RegExp(
+    r'SHA-?256:\s*([0-9a-fA-F]{64})',
+    caseSensitive: false,
+  ).firstMatch(body);
   return legacy?.group(1)?.toLowerCase();
 }
 
@@ -105,12 +202,20 @@ class AppReleaseInfo {
   }
 
   /// Parses a GitHub Releases API JSON object safely.
-  factory AppReleaseInfo.fromJson(Map<String, dynamic> json) {
+  factory AppReleaseInfo.fromJson(
+    Map<String, dynamic> json, {
+    String preferredAbi = 'arm64-v8a',
+    List<String>? supportedAbis,
+  }) {
     final assets = (json['assets'] as List<dynamic>? ?? [])
         .whereType<Map<String, dynamic>>()
         .toList();
 
-    final apkAsset = selectBestApkAsset(assets);
+    final apkAsset = selectBestApkAsset(
+      assets,
+      preferredAbi: preferredAbi,
+      supportedAbis: supportedAbis,
+    );
     final apkName = apkAsset?['name']?.toString();
     final body = (json['body'] ?? '').toString();
 
@@ -224,6 +329,19 @@ class _UpdateNotificationHelper {
     }
   }
 
+  Future<bool> ensurePermission() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      await init();
+      final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final granted = await androidImpl?.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Future<void> showProgress(String tagName, UpdateProgress p) async {
     if (!_ready) return;
     try {
@@ -270,17 +388,57 @@ class _UpdateNotificationHelper {
 }
 
 class AppUpdater {
+  static const MethodChannel _platformChannel = MethodChannel(
+    'com.iasomed.mobile/platform',
+  );
+
   final String githubRepo;
   final http.Client _client;
+  final AbiProvider _abiProvider;
+  final bool playStoreBuild;
+  final Future<Directory> Function() _tempDirProvider;
+  final Future<void> Function(String path) _openInstaller;
   final _notifications = _UpdateNotificationHelper();
 
   AppUpdater({
     this.githubRepo = AppConfig.githubRepo,
     http.Client? client,
-  }) : _client = client ?? http.Client();
+    AbiProvider? abiProvider,
+    this.playStoreBuild = AppConfig.playStoreBuild,
+    Future<Directory> Function()? tempDirProvider,
+    Future<void> Function(String path)? openInstaller,
+  })  : _client = client ?? http.Client(),
+        _abiProvider = abiProvider ?? _defaultSupportedAbis,
+        _tempDirProvider = tempDirProvider ?? getTemporaryDirectory,
+        _openInstaller = openInstaller ?? _defaultOpenInstaller;
+
+  static Future<List<String>> _defaultSupportedAbis() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final abis = await _platformChannel.invokeListMethod<String>(
+        'getSupportedAbis',
+      );
+      return abis ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> _defaultOpenInstaller(String path) async {
+    await OpenFilex.open(path);
+  }
+
+  /// Requests Android 13+ notification permission if applicable.
+  /// Never throws; returns `false` if denied on Android 13+, `true` otherwise.
+  Future<bool> ensureNotificationPermission() async {
+    return _notifications.ensurePermission();
+  }
 
   /// Fetches recent releases from the public GitHub repository (newest first).
   Future<List<AppReleaseInfo>> fetchReleases({int limit = 15}) async {
+    if (playStoreBuild) return const [];
+
+    final supportedAbis = await _abiProvider();
     final uri = Uri.parse(
       'https://api.github.com/repos/$githubRepo/releases?per_page=$limit',
     );
@@ -296,7 +454,12 @@ class AppUpdater {
     final list = jsonDecode(res.body) as List<dynamic>;
     return list
         .whereType<Map<String, dynamic>>()
-        .map(AppReleaseInfo.fromJson)
+        .map(
+          (item) => AppReleaseInfo.fromJson(
+            item,
+            supportedAbis: supportedAbis,
+          ),
+        )
         .toList();
   }
 
@@ -307,6 +470,10 @@ class AppUpdater {
     required void Function(UpdateProgress progress) onProgress,
     int maxRetries = 2,
   }) async {
+    if (playStoreBuild) {
+      throw StateError('In-app APK updates are disabled for Google Play builds.');
+    }
+
     final url = release.apkUrl;
     if (url == null || url.isEmpty) {
       throw Exception('No APK file attached to ${release.tagName}');
@@ -314,7 +481,7 @@ class AppUpdater {
 
     await _notifications.init();
 
-    final dir = await getTemporaryDirectory();
+    final dir = await _tempDirProvider();
     final safeTag = release.tagName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final file = File('${dir.path}/iaso-med-$safeTag.apk');
 
@@ -375,7 +542,7 @@ class AppUpdater {
           'Opening Android installer — your login & data stay safe.',
         ));
 
-        await OpenFilex.open(file.path);
+        await _openInstaller(file.path);
         return file.path;
       } catch (e) {
         lastError = e;

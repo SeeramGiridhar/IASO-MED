@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -11,6 +13,19 @@ if (file("google-services.json").exists()) {
 
 val releaseKeystoreFile = file("release.keystore")
 val hasReleaseKeystore = releaseKeystoreFile.exists()
+
+// Detect `--dart-define=PLAY_STORE_BUILD=true` (Base64 comma-separated tokens from Flutter Gradle plugin).
+val dartDefinesRaw = project.findProperty("dart-defines")?.toString().orEmpty()
+val isPlayStoreBuild = dartDefinesRaw
+    .split(",")
+    .mapNotNull { token ->
+        val trimmed = token.trim()
+        if (trimmed.isEmpty()) return@mapNotNull null
+        runCatching {
+            String(Base64.getDecoder().decode(trimmed), Charsets.UTF_8).trim()
+        }.getOrNull()
+    }
+    .any { it == "PLAY_STORE_BUILD=true" } || System.getenv("PLAY_STORE_BUILD") == "true"
 
 android {
     namespace = "com.iasomed.mobile"
@@ -51,14 +66,27 @@ android {
         abortOnError = false
     }
 
+    packaging {
+        jniLibs {
+            // Keep native libraries uncompressed for 16 KB Android 15+ page-size alignment.
+            useLegacyPackaging = false
+        }
+    }
+
     buildTypes {
         release {
-            // CI verifies release.keystore exists and checks the resulting APK SHA-256 cert.
+            // CI verifies release.keystore exists and checks the resulting APK/AAB SHA-256 cert.
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+    }
+
+    if (isPlayStoreBuild) {
+        sourceSets.getByName("release") {
+            manifest.srcFile("src/playstore/AndroidManifest.xml")
         }
     }
 }

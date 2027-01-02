@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/upload_queue.dart';
+import '../shared/medical_disclaimer.dart';
 import 'patient_models.dart';
 import 'report_upload_sheet.dart';
 
@@ -299,9 +300,12 @@ class ReportAnalysisScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(report.title)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Column(
         children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
           Row(
             children: [
               Expanded(
@@ -312,6 +316,7 @@ class ReportAnalysisScreen extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               ReportSeverityChip(status: report.status),
             ],
           ),
@@ -337,19 +342,52 @@ class ReportAnalysisScreen extends StatelessWidget {
             for (final marker in report.markers)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(marker.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: marker.range.isNotEmpty ? Text('Normal range: ${marker.range}') : null,
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        '${marker.value} ${marker.unit}'.trim(),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              marker.name,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            if (marker.range.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Normal range: ${marker.range}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 2),
-                      ReportSeverityChip(status: marker.status),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        flex: 2,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '${marker.value} ${marker.unit}'.trim(),
+                              textAlign: TextAlign.end,
+                              softWrap: true,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 4),
+                            ReportSeverityChip(status: marker.status),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -395,16 +433,14 @@ class ReportAnalysisScreen extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
+              ],
             ),
-            child: const Text(
-              'Medical Disclaimer: AI insights are for educational health literacy only — not medical advice or a substitute for a licensed doctor.',
-              style: TextStyle(fontSize: 12),
+          ),
+          const SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: MedicalDisclaimerBanner(),
             ),
           ),
         ],

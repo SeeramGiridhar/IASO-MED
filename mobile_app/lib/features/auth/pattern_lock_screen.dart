@@ -204,14 +204,15 @@ class _PatternLockScreenState extends State<PatternLockScreen> {
                   Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
                 ],
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton(
                       onPressed: _verifying ? null : _clear,
                       child: const Text('Clear'),
                     ),
-                    const SizedBox(width: 12),
                     FilledButton(
                       onPressed: _verifying ? null : _submit,
                       child: _verifying
@@ -231,7 +232,10 @@ class _PatternLockScreenState extends State<PatternLockScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _verifying ? null : _unlockWithBiometric,
                       icon: const Icon(Icons.fingerprint_rounded),
-                      label: const Text('Unlock with Fingerprint / Face'),
+                      label: const Text(
+                        'Unlock with Fingerprint / Face',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ),
                 TextButton(

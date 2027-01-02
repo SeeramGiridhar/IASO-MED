@@ -1,9 +1,51 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/upload_queue.dart';
+import '../shared/medical_disclaimer.dart';
 import 'patient_models.dart';
+
+/// Maps camera, gallery/photos, or PDF picker errors (including Android 13–17
+/// runtime permission denials) to friendly inline error messages.
+String friendlyPickerError(Object error, {required String source}) {
+  final normalizedSource = source.trim().toLowerCase();
+  var isPermissionDenied = false;
+
+  if (error is PlatformException) {
+    final code = error.code.toLowerCase();
+    final msg = (error.message ?? '').toLowerCase();
+    isPermissionDenied = code == 'camera_access_denied' ||
+        code == 'camera_access_restricted' ||
+        code == 'photo_access_denied' ||
+        code == 'read_external_storage_denied' ||
+        code == 'permission_denied' ||
+        code.contains('denied') ||
+        code.contains('permission') ||
+        msg.contains('permission') ||
+        msg.contains('denied');
+  } else {
+    final msg = error.toString().toLowerCase();
+    isPermissionDenied = msg.contains('permission') || msg.contains('denied');
+  }
+
+  switch (normalizedSource) {
+    case 'camera':
+      return isPermissionDenied
+          ? 'Camera permission was denied. Allow Camera in Android Settings to scan reports.'
+          : 'Could not open camera. Please check camera availability and try again.';
+    case 'gallery':
+      return isPermissionDenied
+          ? 'Photos access was denied. You can still pick PDF files or enable Photos in Settings.'
+          : 'Could not open gallery. Please check Photos access and try again.';
+    case 'pdf':
+    default:
+      return isPermissionDenied
+          ? 'File access was denied or unavailable. Please grant access and try again.'
+          : 'Could not pick PDF files. Please grant file access and try again.';
+  }
+}
 
 class _SelectedFile {
   final String path;
@@ -72,8 +114,10 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
         maxWidth: 1800,
         imageQuality: 82,
       );
+      if (!mounted) return;
       if (shot == null) return;
       final size = await File(shot.path).length();
+      if (!mounted) return;
       setState(() {
         _error = null;
         _files.add(_SelectedFile(
@@ -83,8 +127,12 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
           sizeBytes: size,
         ));
       });
-    } catch (_) {
-      setState(() => _error = 'Could not open camera.');
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'camera'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'camera'));
     }
   }
 
@@ -94,10 +142,12 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
         maxWidth: 1800,
         imageQuality: 82,
       );
+      if (!mounted) return;
       if (shots.isEmpty) return;
       final added = <_SelectedFile>[];
       for (final shot in shots) {
         final size = await File(shot.path).length();
+        if (!mounted) return;
         added.add(_SelectedFile(
           path: shot.path,
           name: shot.name,
@@ -109,8 +159,12 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
         _error = null;
         _files.addAll(added);
       });
-    } catch (_) {
-      setState(() => _error = 'Could not open gallery.');
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'gallery'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'gallery'));
     }
   }
 
@@ -121,11 +175,13 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
         allowedExtensions: const ['pdf'],
         allowMultiple: true,
       );
+      if (!mounted) return;
       if (res == null || res.files.isEmpty) return;
       final added = <_SelectedFile>[];
       for (final f in res.files) {
         if (f.path == null) continue;
         final size = f.size > 0 ? f.size : await File(f.path!).length();
+        if (!mounted) return;
         added.add(_SelectedFile(
           path: f.path!,
           name: f.name,
@@ -137,8 +193,12 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
         _error = null;
         _files.addAll(added);
       });
-    } catch (_) {
-      setState(() => _error = 'Could not pick PDF files.');
+    } on PlatformException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'pdf'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = friendlyPickerError(e, source: 'pdf'));
     }
   }
 
@@ -176,6 +236,7 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
@@ -186,7 +247,7 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
           children: [
             Text(
               'Upload Medical Report',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -241,6 +302,7 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: _category,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Category',
                 border: OutlineInputBorder(),
@@ -277,6 +339,7 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final entry in kSupportedLanguages.entries)
                   ChoiceChip(
@@ -287,15 +350,57 @@ class _ReportUploadSheetState extends State<ReportUploadSheet> {
               ],
             ),
             if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
+            const SizedBox(height: 12),
+            const MedicalDisclaimerBanner(compact: true),
             const SizedBox(height: 14),
-            FilledButton.icon(
+            FilledButton(
               onPressed: _startUpload,
-              icon: const Icon(Icons.cloud_upload_outlined),
-              label: Text(
-                _files.isEmpty ? 'Start Upload & AI Analysis' : 'Upload ${_files.length} File(s)',
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.cloud_upload_outlined),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _files.isEmpty
+                            ? 'Start Upload & AI Analysis'
+                            : 'Upload ${_files.length} File(s)',
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

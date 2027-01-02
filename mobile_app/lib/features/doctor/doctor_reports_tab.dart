@@ -245,10 +245,40 @@ class _DoctorReportReviewScreenState extends State<_DoctorReportReviewScreen> {
             for (final m in report.markers)
               Card(
                 margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  title: Text(m.name),
-                  subtitle: m.range.isNotEmpty ? Text('Range: ${m.range}') : null,
-                  trailing: Text('${m.value} ${m.unit}'.trim()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              m.name,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            if (m.range.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                'Range: ${m.range}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          '${m.value} ${m.unit}'.trim(),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],

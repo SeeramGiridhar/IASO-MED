@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../core/config.dart';
 import '../../core/updater.dart';
 
 /// Dedicated in-app Updates tab (PC-PHONE- style):
-/// - Current version + in-place compatibility lock indicator (`com.iasomed.mobile`)
-/// - Check Now + Update Available highlight card
-/// - Live MB / Total MB (%) • Speed (`MB/s` or `KB/s`) • ETA progress (in-app + notification bar)
-/// - Neatly formatted release history (latest → older) with bullet changes, IST time, APK size & SHA-256
+/// - Play Store builds (`playStoreBuild == true`) show a safe Google Play notice with zero APK downloads.
+/// - Standard builds: Current version + Check Now + live progress + release history.
 class UpdatesTab extends StatefulWidget {
   final void Function(AppReleaseInfo? update)? onUpdateFound;
+  final bool playStoreBuild;
+  final AppUpdater? updater;
 
-  const UpdatesTab({super.key, this.onUpdateFound});
+  const UpdatesTab({
+    super.key,
+    this.onUpdateFound,
+    this.playStoreBuild = AppConfig.playStoreBuild,
+    this.updater,
+  });
 
   @override
   State<UpdatesTab> createState() => _UpdatesTabState();
 }
 
 class _UpdatesTabState extends State<UpdatesTab> {
-  final _updater = AppUpdater();
+  late final AppUpdater _updater =
+      widget.updater ?? AppUpdater(playStoreBuild: widget.playStoreBuild);
   String _currentVersion = '1.0.0';
   String _buildNumber = '1';
   List<AppReleaseInfo> _releases = const [];
@@ -32,10 +39,14 @@ class _UpdatesTabState extends State<UpdatesTab> {
   @override
   void initState() {
     super.initState();
-    _loadAndCheck();
+    if (!widget.playStoreBuild) {
+      _loadAndCheck();
+    }
   }
 
   Future<void> _loadAndCheck() async {
+    if (widget.playStoreBuild) return;
+
     setState(() {
       _checking = true;
       _error = null;
@@ -76,6 +87,20 @@ class _UpdatesTabState extends State<UpdatesTab> {
   }
 
   Future<void> _installRelease(AppReleaseInfo release) async {
+    if (widget.playStoreBuild) return;
+
+    final granted = await _updater.ensureNotificationPermission();
+    if (!mounted) return;
+    if (!granted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notification permission denied — download progress will still show right here.',
+          ),
+        ),
+      );
+    }
+
     setState(() {
       _downloading = true;
       _downloadingTag = release.tagName;
@@ -97,7 +122,8 @@ class _UpdatesTabState extends State<UpdatesTab> {
       );
       if (!mounted) return;
       setState(() {
-        _statusMessage = 'Installer opened for ${release.tagName}. Tap Update to keep your data.';
+        _statusMessage =
+            'Installer opened for ${release.tagName}. Tap Update to keep your data.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -126,6 +152,43 @@ class _UpdatesTabState extends State<UpdatesTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    if (widget.playStoreBuild) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.shop_outlined, size: 28, color: theme.colorScheme.primary),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Google Play Updates',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Updates are managed automatically by Google Play.',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: _loadAndCheck,
       child: ListView(
@@ -137,23 +200,32 @@ class _UpdatesTabState extends State<UpdatesTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.system_update, size: 30),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'IASO Med Updater',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.system_update, size: 30),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'IASO Med Updater',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text('Installed: v$_currentVersion (Build $_buildNumber)'),
+                              ],
                             ),
-                            Text('Installed: v$_currentVersion (Build $_buildNumber)'),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                       FilledButton.tonalIcon(
                         onPressed: _checking || _downloading ? null : _loadAndCheck,
@@ -164,7 +236,11 @@ class _UpdatesTabState extends State<UpdatesTab> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.refresh, size: 18),
-                        label: const Text('Check Now'),
+                        label: const Text(
+                          'Check Now',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
@@ -228,6 +304,8 @@ class _UpdatesTabState extends State<UpdatesTab> {
                         icon: const Icon(Icons.download_rounded),
                         label: Text(
                           'Download & Install ${_availableUpdate!.tagName} (${_availableUpdate!.formattedSize})',
+                          textAlign: TextAlign.center,
+                          softWrap: true,
                         ),
                       ),
                     ),
@@ -295,13 +373,15 @@ class _ReleaseHistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    release.title,
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                  ),
+                Text(
+                  release.title,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 if (isInstalled)
                   Chip(
@@ -317,7 +397,7 @@ class _ReleaseHistoryCard extends StatelessWidget {
                   Chip(label: Text(release.tagName)),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               '${release.tagName} • $formattedDate • ${release.formattedSize}',
               style: theme.textTheme.bodySmall?.copyWith(

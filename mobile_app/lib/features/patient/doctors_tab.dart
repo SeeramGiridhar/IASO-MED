@@ -395,7 +395,13 @@ class _BookAppointmentSheetState extends State<_BookAppointmentSheet> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.calendar_today, size: 16),
-                    label: Text('${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}'),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                        maxLines: 1,
+                      ),
+                    ),
                     onPressed: () async {
                       final picked = await showDatePicker(
                         context: context,
@@ -411,7 +417,13 @@ class _BookAppointmentSheetState extends State<_BookAppointmentSheet> {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.access_time, size: 16),
-                    label: Text(_selectedTime.format(context)),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _selectedTime.format(context),
+                        maxLines: 1,
+                      ),
+                    ),
                     onPressed: () async {
                       final picked = await showTimePicker(
                         context: context,

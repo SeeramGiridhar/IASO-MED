@@ -21,5 +21,27 @@ class AppConfig {
     defaultValue: 'SeeramGiridhar/IASO-MED',
   );
 
+  static const bool playStoreBuild = bool.fromEnvironment(
+    'PLAY_STORE_BUILD',
+    defaultValue: false,
+  );
+
   static const String authRedirectUrl = 'iasomed://auth-callback';
+  static const String privacyPolicyUrl = 'https://iaso-med.vercel.app/privacy';
+  static const String termsOfServiceUrl = 'https://iaso-med.vercel.app/terms';
+  static const String supportEmail = 'privacy@iasomed.com';
+
+  static const String playStoreShareUrl =
+      'https://play.google.com/store/apps/details?id=com.iasomed.mobile';
+  static const String githubReleaseShareUrl =
+      'https://github.com/SeeramGiridhar/IASO-MED/releases/latest';
+
+  static String shareUrlFor({bool? playStoreBuild}) =>
+      (playStoreBuild ?? AppConfig.playStoreBuild)
+          ? playStoreShareUrl
+          : githubReleaseShareUrl;
+
+  static String shareMessageFor({bool? playStoreBuild}) =>
+      'Check out IASO Med — AI health report insights & doctor visits on Android: '
+      '${shareUrlFor(playStoreBuild: playStoreBuild)}';
 }

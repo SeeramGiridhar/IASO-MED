@@ -235,6 +235,7 @@ class _AuthGateState extends State<AuthGate> {
       patternEnabled: _patternEnabled,
       onLockNow: _patternEnabled ? () => setState(() => _patternLocked = true) : null,
       onSignOut: _authService.signOut,
+      onDeleteAccount: _authService.deleteOwnAccount,
     );
   }
 }
@@ -249,8 +250,10 @@ class AppShell extends StatefulWidget {
   final String userEmail;
   final String userRole;
   final bool patternEnabled;
+  final bool playStoreBuild;
   final VoidCallback? onLockNow;
   final VoidCallback? onSignOut;
+  final Future<void> Function()? onDeleteAccount;
 
   const AppShell({
     super.key,
@@ -259,8 +262,10 @@ class AppShell extends StatefulWidget {
     this.userEmail = '',
     this.userRole = 'patient',
     this.patternEnabled = false,
+    this.playStoreBuild = AppConfig.playStoreBuild,
     this.onLockNow,
     this.onSignOut,
+    this.onDeleteAccount,
   });
 
   @override
@@ -274,13 +279,17 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    _checkForUpdatesSilently();
+    if (!widget.playStoreBuild) {
+      _checkForUpdatesSilently();
+    }
   }
 
   Future<void> _checkForUpdatesSilently() async {
+    if (widget.playStoreBuild) return;
     try {
       final info = await PackageInfo.fromPlatform();
-      final releases = await AppUpdater().fetchReleases(limit: 5);
+      final releases = await AppUpdater(playStoreBuild: widget.playStoreBuild)
+          .fetchReleases(limit: 5);
       if (releases.isEmpty) return;
       final latest = releases.first;
       if (compareVersions(latest.tagName, info.version) > 0 && mounted) {
@@ -297,6 +306,7 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => Scaffold(
           appBar: AppBar(title: const Text('App Updates')),
           body: UpdatesTab(
+            playStoreBuild: widget.playStoreBuild,
             onUpdateFound: (update) {
               if (mounted) setState(() => _availableUpdate = update);
             },
@@ -347,7 +357,13 @@ class _AppShellState extends State<AppShell> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(titles[_selectedIndex]),
+            Flexible(
+              child: Text(
+                titles[_selectedIndex],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
             if (_selectedIndex == 0) ...[
               const SizedBox(width: 8),
               Container(
@@ -375,7 +391,7 @@ class _AppShellState extends State<AppShell> {
           IconButton(
             tooltip: 'Profile & Security',
             icon: Badge(
-              isLabelVisible: _availableUpdate != null,
+              isLabelVisible: !widget.playStoreBuild && _availableUpdate != null,
               smallSize: 8,
               backgroundColor: theme.colorScheme.error,
               child: const Icon(Icons.person_outline_rounded),
@@ -383,15 +399,20 @@ class _AppShellState extends State<AppShell> {
             onPressed: () {
               showModalBottomSheet<void>(
                 context: context,
+                isScrollControlled: true,
                 showDragHandle: true,
                 builder: (_) => ProfileSheet(
                   name: widget.userName,
                   email: widget.userEmail,
                   role: widget.userRole,
                   patternEnabled: widget.patternEnabled,
+                  playStoreBuild: widget.playStoreBuild,
                   onLockNow: widget.onLockNow,
-                  onOpenUpdates: _openUpdatesPage,
+                  onOpenUpdates: widget.playStoreBuild ? null : _openUpdatesPage,
                   onSignOut: widget.onSignOut,
+                  onDeleteAccount: widget.userId == null
+                      ? null
+                      : (widget.onDeleteAccount ?? AuthService().deleteOwnAccount),
                 ),
               );
             },
@@ -401,10 +422,11 @@ class _AppShellState extends State<AppShell> {
       ),
       body: Column(
         children: [
-          if (_availableUpdate != null)
+          if (!widget.playStoreBuild && _availableUpdate != null)
             MaterialBanner(
               content: Text(
                 'Update ${_availableUpdate!.tagName} available (${_availableUpdate!.formattedSize})',
+                softWrap: true,
               ),
               leading: Icon(Icons.system_update, color: theme.colorScheme.primary),
               backgroundColor: theme.colorScheme.surfaceContainer,
